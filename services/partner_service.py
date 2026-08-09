@@ -1,15 +1,10 @@
 # Fichier: services/partner_service.py
 # Rôle: Logique améliorée pour les partenaires, incluant la gestion des clients particuliers.
 
-from database.db_manager import execute_query
+from database.db_manager import execute_query, transaction
 from datetime import datetime
 
 class PartnerService:
-    @staticmethod
-    def _get_ingredient_id(produit_id):
-        res = execute_query("SELECT ingredient_id FROM produit_composition WHERE produit_final_id = ?", (produit_id,), fetch='one')
-        return res[0] if res else None
-
     @staticmethod
     def get_all_credit_clients():
         """
@@ -47,7 +42,12 @@ class PartnerService:
 
     @staticmethod
     def add_credit_sale(partner_id, cart, user_id):
-        """NOUVEAU : Logique générique pour ajouter une vente/livraison à crédit."""
+        """
+        Logique générique pour ajouter une vente/livraison à crédit, de façon
+        atomique. Pour un produit composé, CHAQUE ingrédient de sa composition
+        est décrémenté selon sa quantité (quantite_ingredient) — même logique
+        que SalesService.record_sale.
+        """
         if not all([partner_id, cart, user_id]):
             return False, "Données manquantes pour enregistrer la vente."
 
@@ -55,16 +55,27 @@ class PartnerService:
         date_operation = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
         try:
-            for item in cart:
-                execute_query(
-                    "INSERT INTO livraisons_clients (partenaire_id, produit_id, quantite, prix_vente_unitaire, montant_total, date_livraison) VALUES (?, ?, ?, ?, ?, ?)",
-                    (partner_id, item['id'], item['qte'], item['prix'], item['total'], date_operation)
-                )
-                ingredient_id = PartnerService._get_ingredient_id(item['id'])
-                id_a_decrementer = ingredient_id if ingredient_id else item['id']
-                execute_query("UPDATE produits SET stock = stock - ? WHERE id = ?", (item['qte'], id_a_decrementer))
-            
-            execute_query("UPDATE partenaires SET solde_credit = solde_credit + ? WHERE id = ?", (montant_total, partner_id))
+            with transaction() as cur:
+                for item in cart:
+                    cur.execute(
+                        "INSERT INTO livraisons_clients (partenaire_id, produit_id, quantite, prix_vente_unitaire, montant_total, date_livraison) VALUES (?, ?, ?, ?, ?, ?)",
+                        (partner_id, item['id'], item['qte'], item['prix'], item['total'], date_operation)
+                    )
+                    cur.execute(
+                        "SELECT ingredient_id, quantite_ingredient FROM produit_composition WHERE produit_final_id = ?",
+                        (item['id'],)
+                    )
+                    composition = cur.fetchall()
+                    if composition:
+                        for ingredient_id, quantite_ingredient in composition:
+                            cur.execute(
+                                "UPDATE produits SET stock = stock - ? WHERE id = ?",
+                                (item['qte'] * quantite_ingredient, ingredient_id)
+                            )
+                    else:
+                        cur.execute("UPDATE produits SET stock = stock - ? WHERE id = ?", (item['qte'], item['id']))
+
+                cur.execute("UPDATE partenaires SET solde_credit = solde_credit + ? WHERE id = ?", (montant_total, partner_id))
             return True, "Vente à crédit enregistrée avec succès."
         except Exception as e:
             print(f"Erreur lors de l'enregistrement de la vente à crédit: {e}")
@@ -87,20 +98,26 @@ class PartnerService:
     def record_payment(partenaire_id, montant, vendeur_id):
         partenaire = execute_query("SELECT nom, type_partenaire FROM partenaires WHERE id=?", (partenaire_id,), fetch='one')
         if not partenaire: return False, "Partenaire non trouvé."
-        
+
         nom_partenaire, type_partenaire = partenaire
         montant_paiement = abs(float(montant))
 
         if type_partenaire in ['client_pro', 'client_particulier']:
-            execute_query("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (montant_paiement, partenaire_id))
+            solde_delta = -montant_paiement
             montant_trans, type_trans = montant_paiement, "Paiement Client"
         else: # fournisseur
-            execute_query("UPDATE partenaires SET solde_credit = solde_credit + ? WHERE id = ?", (montant_paiement, partenaire_id))
+            solde_delta = montant_paiement
             montant_trans, type_trans = -montant_paiement, "Paiement Fournisseur"
-            
+
         desc = f"{type_trans}: {nom_partenaire}"
-        execute_query(
-            "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id, partenaire_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?, ?)",
-            (desc, montant_trans, type_trans, vendeur_id, partenaire_id)
-        )
-        return True, "Paiement enregistré avec succès."
+        try:
+            with transaction() as cur:
+                cur.execute("UPDATE partenaires SET solde_credit = solde_credit + ? WHERE id = ?", (solde_delta, partenaire_id))
+                cur.execute(
+                    "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id, partenaire_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?, ?)",
+                    (desc, montant_trans, type_trans, vendeur_id, partenaire_id)
+                )
+            return True, "Paiement enregistré avec succès."
+        except Exception as e:
+            print(f"Erreur lors de l'enregistrement du paiement: {e}")
+            return False, "Une erreur est survenue lors de l'enregistrement du paiement."

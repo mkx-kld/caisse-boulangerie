@@ -8,6 +8,7 @@ import os
 
 from database.db_manager import execute_query
 from translations import get_text
+from security import verify_password
 
 class LoginFrame(tk.Frame):
     def __init__(self, parent, controller):
@@ -69,12 +70,12 @@ class LoginFrame(tk.Frame):
             messagebox.showwarning(get_text("empty_field_title"), get_text("fill_all_fields_warning"), parent=self)
             return
 
-        query = "SELECT id, role FROM users WHERE username = ? AND password = ?"
-        result = execute_query(query, (utilisateur, motdepasse), fetch='one')
+        query = "SELECT id, role, password FROM users WHERE username = ?"
+        result = execute_query(query, (utilisateur,), fetch='one')
 
-        if result:
-            user_id, role = result
-            
+        if result and verify_password(motdepasse, result[2]):
+            user_id, role, _ = result
+
             self.controller.user_id = user_id
             self.controller.role = role 
             self.controller.nom_utilisateur = utilisateur

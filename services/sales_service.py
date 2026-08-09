@@ -2,7 +2,7 @@
 # Rôle: Gère toute la logique métier et les interactions avec la base de données pour les ventes.
 
 from datetime import datetime
-from database.db_manager import execute_query
+from database.db_manager import execute_query, transaction
 
 class SalesService:
     @staticmethod
@@ -19,42 +19,59 @@ class SalesService:
 
     @staticmethod
     def record_sale(panier, vendeur_id):
-        """Enregistre une vente complète (vente, détails, mise à jour stock)."""
+        """
+        Enregistre une vente complète (vente, détails, mise à jour stock) de
+        façon atomique : soit tout est enregistré, soit rien ne l'est.
+        Pour un produit composé, CHAQUE ingrédient de sa composition est
+        décrémenté selon sa quantité (quantite_ingredient).
+        """
         if not panier or vendeur_id is None:
             return None
-        
+
         total_vente = sum(item['prix'] * item['qte'] for item in panier)
-        vente_id = execute_query(
-            "INSERT INTO ventes (total, date_vente, vendeur_id) VALUES (?, datetime('now', 'localtime'), ?)",
-            (total_vente, vendeur_id)
-        )
 
-        if not vente_id:
-            return None
-
-        for item in panier:
-            # Récupère l'ID du produit et de son ingrédient de base (si composite)
-            produit_info = execute_query(
-                "SELECT id, (SELECT ingredient_id FROM produit_composition WHERE produit_final_id = p.id) as 'id_ingredient' FROM produits p WHERE nom=?",
-                (item['nom'],), fetch='one'
-            )
-            if produit_info:
-                produit_id, ingredient_id = produit_info
-                
-                # Insère les détails de la vente
-                execute_query(
-                    "INSERT INTO details_vente (vente_id, produit_id, quantite, prix_unitaire) VALUES (?, ?, ?, ?)",
-                    (vente_id, produit_id, item['qte'], item['prix'])
+        try:
+            with transaction() as cur:
+                cur.execute(
+                    "INSERT INTO ventes (total, date_vente, vendeur_id) VALUES (?, datetime('now', 'localtime'), ?)",
+                    (total_vente, vendeur_id)
                 )
-                
-                # Met à jour le stock du produit de base (ingrédient ou produit simple)
-                stock_to_update_id = ingredient_id if ingredient_id else produit_id
-                if stock_to_update_id:
-                    execute_query(
-                        "UPDATE produits SET stock = stock - ? WHERE id = ?",
-                        (item['qte'], stock_to_update_id)
+                vente_id = cur.lastrowid
+
+                for item in panier:
+                    cur.execute("SELECT id FROM produits WHERE nom = ?", (item['nom'],))
+                    produit_row = cur.fetchone()
+                    if not produit_row:
+                        continue
+                    produit_id = produit_row[0]
+
+                    cur.execute(
+                        "INSERT INTO details_vente (vente_id, produit_id, quantite, prix_unitaire) VALUES (?, ?, ?, ?)",
+                        (vente_id, produit_id, item['qte'], item['prix'])
                     )
-        return vente_id
+
+                    # Décrémente le stock : tous les ingrédients si produit composé,
+                    # sinon le produit lui-même.
+                    cur.execute(
+                        "SELECT ingredient_id, quantite_ingredient FROM produit_composition WHERE produit_final_id = ?",
+                        (produit_id,)
+                    )
+                    composition = cur.fetchall()
+                    if composition:
+                        for ingredient_id, quantite_ingredient in composition:
+                            cur.execute(
+                                "UPDATE produits SET stock = stock - ? WHERE id = ?",
+                                (item['qte'] * quantite_ingredient, ingredient_id)
+                            )
+                    else:
+                        cur.execute(
+                            "UPDATE produits SET stock = stock - ? WHERE id = ?",
+                            (item['qte'], produit_id)
+                        )
+            return vente_id
+        except Exception as e:
+            print(f"Erreur lors de l'enregistrement de la vente: {e}")
+            return None
 
     @staticmethod
     def get_daily_sales_history():
@@ -82,16 +99,39 @@ class SalesService:
 
     @staticmethod
     def delete_sale_from_history(vente_id):
-        """Supprime une vente et restaure le stock."""
-        details_vente = execute_query(
-            "SELECT produit_id, quantite FROM details_vente WHERE vente_id = ?",
-            (vente_id,), fetch='all'
-        ) or []
-        
-        for prod_id, qte in details_vente:
-            # Note: Cette logique doit être validée. Si le produit est composite,
-            # il faut remonter à l'ingrédient de base pour restaurer le stock.
-            # Pour l'instant, on se base sur le produit_id de details_vente.
-            execute_query("UPDATE produits SET stock = stock + ? WHERE id = ?", (qte, prod_id))
-            
-        execute_query("DELETE FROM ventes WHERE id = ?", (vente_id,))
+        """
+        Supprime une vente et restaure le stock, de façon atomique.
+        Utilise EXACTEMENT la même logique de composition que record_sale,
+        mais dans le sens inverse (restauration au lieu de décrémentation).
+        """
+        try:
+            with transaction() as cur:
+                cur.execute(
+                    "SELECT produit_id, quantite FROM details_vente WHERE vente_id = ?",
+                    (vente_id,)
+                )
+                details_vente = cur.fetchall()
+
+                for produit_id, qte in details_vente:
+                    cur.execute(
+                        "SELECT ingredient_id, quantite_ingredient FROM produit_composition WHERE produit_final_id = ?",
+                        (produit_id,)
+                    )
+                    composition = cur.fetchall()
+                    if composition:
+                        for ingredient_id, quantite_ingredient in composition:
+                            cur.execute(
+                                "UPDATE produits SET stock = stock + ? WHERE id = ?",
+                                (qte * quantite_ingredient, ingredient_id)
+                            )
+                    else:
+                        cur.execute(
+                            "UPDATE produits SET stock = stock + ? WHERE id = ?",
+                            (qte, produit_id)
+                        )
+
+                cur.execute("DELETE FROM ventes WHERE id = ?", (vente_id,))
+            return True
+        except Exception as e:
+            print(f"Erreur lors de la suppression de la vente: {e}")
+            return False

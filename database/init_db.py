@@ -4,6 +4,26 @@
 import os
 import sqlite3
 from config import DB_PATH
+from security import hash_password, is_hashed
+
+
+def _migrate_plaintext_passwords(cur):
+    """
+    Convertit en hash tout mot de passe encore stocké en clair dans `users`.
+    Idempotent : ne touche pas aux mots de passe déjà hashés. Ne casse aucun
+    compte existant (admin, ali, fatima, ...) puisque seule la représentation
+    stockée change, pas le mot de passe attendu au login.
+    """
+    cur.execute("SELECT id, password FROM users")
+    rows = cur.fetchall()
+    migres = 0
+    for user_id, password in rows:
+        if not is_hashed(password):
+            cur.execute("UPDATE users SET password = ? WHERE id = ?", (hash_password(password), user_id))
+            migres += 1
+    if migres:
+        print(f"Migration mots de passe : {migres} compte(s) converti(s) en hash sécurisé.")
+
 
 def init_db():
     """
@@ -14,6 +34,7 @@ def init_db():
         os.makedirs(data_dir)
 
     conn = sqlite3.connect(DB_PATH)
+    conn.execute("PRAGMA foreign_keys = ON")
     cur = conn.cursor()
 
     cur.execute("""
@@ -174,9 +195,13 @@ def init_db():
 
     cur.execute("SELECT COUNT(id) FROM users")
     if cur.fetchone()[0] == 0:
-        cur.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", ("admin", "admin", "admin"))
-        cur.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", ("ali", "1234", "vendeur"))
-        cur.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", ("fatima", "1234", "vendeur"))
+        cur.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", ("admin", hash_password("admin"), "admin"))
+        cur.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", ("ali", hash_password("1234"), "vendeur"))
+        cur.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", ("fatima", hash_password("1234"), "vendeur"))
+    else:
+        # Base déjà existante (créée avant l'ajout du hachage) : on migre les
+        # mots de passe encore en clair sans changer les identifiants.
+        _migrate_plaintext_passwords(cur)
 
     conn.commit()
     conn.close()

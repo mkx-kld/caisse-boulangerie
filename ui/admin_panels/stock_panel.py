@@ -5,7 +5,7 @@ from tkinter import ttk, messagebox
 from datetime import datetime
 from translations import get_text
 
-from database.db_manager import execute_query
+from database.db_manager import execute_query, transaction
 from ui.components.input_popups import CalculatorPopup
 from ui.components.app_dialogs import TransformationStockWindow
 
@@ -158,18 +158,27 @@ class StockPanel(tk.Frame):
             if not nom_fournisseur:
                 messagebox.showerror(get_text("error"), get_text("select_supplier_error"), parent=self)
                 return
-            
             fournisseur_id = self.fournisseurs_map.get(nom_fournisseur)
             prix_unitaire = float(self.prix_var.get())
-            cout_total = quantite * prix_unitaire
-            
-            execute_query("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (cout_total, fournisseur_id))
-            execute_query("UPDATE produits SET prix_achat = ? WHERE id = ?", (prix_unitaire, id_produit))
-        
-        execute_query("INSERT INTO stock_entries (produit_id, quantite_ajoutee, partenaire_id, date_ajout, user_id, prix_achat_unitaire) VALUES (?, ?, ?, datetime('now', 'localtime'), ?, ?)",
-                      (id_produit, quantite, fournisseur_id, user_id, prix_unitaire))
-        
-        execute_query("UPDATE produits SET stock = stock + ? WHERE id = ?", (quantite, id_produit))
+
+        cout_total = quantite * prix_unitaire
+
+        try:
+            with transaction() as cur:
+                if fournisseur_id:
+                    cur.execute("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (cout_total, fournisseur_id))
+                    cur.execute("UPDATE produits SET prix_achat = ? WHERE id = ?", (prix_unitaire, id_produit))
+
+                cur.execute(
+                    "INSERT INTO stock_entries (produit_id, quantite_ajoutee, partenaire_id, date_ajout, user_id, prix_achat_unitaire) VALUES (?, ?, ?, datetime('now', 'localtime'), ?, ?)",
+                    (id_produit, quantite, fournisseur_id, user_id, prix_unitaire)
+                )
+                cur.execute("UPDATE produits SET stock = stock + ? WHERE id = ?", (quantite, id_produit))
+        except Exception as e:
+            print(f"Erreur lors de l'ajout de stock: {e}")
+            messagebox.showerror(get_text("error"), get_text("operation_failed_error"), parent=self)
+            return
+
         messagebox.showinfo(get_text("success"), get_text("stock_update_success").format(product_name=nom_produit))
         self.charger_donnees_page()
     

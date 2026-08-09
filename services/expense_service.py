@@ -1,7 +1,7 @@
 # Fichier: services/expense_service.py
 # Rôle: Gère la logique des dépenses : récupération des listes et enregistrement des transactions.
 
-from database.db_manager import execute_query
+from database.db_manager import execute_query, transaction
 
 class ExpenseService:
 
@@ -33,33 +33,42 @@ class ExpenseService:
 
     @staticmethod
     def record_product_purchase(produit_id, quantite, prix_unitaire, fournisseur_id, user_id):
-        """Enregistre l'achat d'un produit (consommable ou revente) et met à jour le stock et le solde du fournisseur."""
+        """
+        Enregistre l'achat d'un produit (consommable ou revente) et met à jour
+        le stock et le solde du fournisseur, de façon atomique.
+        """
         cout_total = quantite * prix_unitaire
-        
-        # 1. Enregistrer l'entrée en stock
-        execute_query(
-            "INSERT INTO stock_entries (produit_id, quantite_ajoutee, prix_achat_unitaire, cout_total, date_ajout, user_id, partenaire_id) VALUES (?, ?, ?, ?, datetime('now', 'localtime'), ?, ?)",
-            (produit_id, quantite, prix_unitaire, cout_total, user_id, fournisseur_id)
-        )
-        # 2. Mettre à jour la quantité en stock du produit
-        execute_query("UPDATE produits SET stock = stock + ? WHERE id = ?", (quantite, produit_id))
-        
-        # 3. Mettre à jour le dernier prix d'achat
-        execute_query("UPDATE produits SET prix_achat = ? WHERE id = ?", (prix_unitaire, produit_id))
+        try:
+            with transaction() as cur:
+                cur.execute("SELECT nom FROM produits WHERE id = ?", (produit_id,))
+                produit = cur.fetchone()
+                nom_produit = produit[0] if produit else "Inconnu"
 
-        # 4. Augmenter notre dette envers le fournisseur (son solde devient plus négatif)
-        if fournisseur_id:
-            execute_query("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (cout_total, fournisseur_id))
-        
-        # 5. Enregistrer la transaction comme une sortie d'argent
-        produit = execute_query("SELECT nom FROM produits WHERE id = ?", (produit_id,), fetch='one')
-        nom_produit = produit[0] if produit else "Inconnu"
-        description = f"Achat: {quantite}x {nom_produit}"
-        execute_query(
-            "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id, partenaire_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?, ?)",
-            (description, -cout_total, 'Achat Produit', user_id, fournisseur_id)
-        )
-        return True, "Achat enregistré avec succès."
+                # 1. Enregistrer l'entrée en stock
+                cur.execute(
+                    "INSERT INTO stock_entries (produit_id, quantite_ajoutee, prix_achat_unitaire, cout_total, date_ajout, user_id, partenaire_id) VALUES (?, ?, ?, ?, datetime('now', 'localtime'), ?, ?)",
+                    (produit_id, quantite, prix_unitaire, cout_total, user_id, fournisseur_id)
+                )
+                # 2. Mettre à jour la quantité en stock du produit
+                cur.execute("UPDATE produits SET stock = stock + ? WHERE id = ?", (quantite, produit_id))
+
+                # 3. Mettre à jour le dernier prix d'achat
+                cur.execute("UPDATE produits SET prix_achat = ? WHERE id = ?", (prix_unitaire, produit_id))
+
+                # 4. Augmenter notre dette envers le fournisseur (son solde devient plus négatif)
+                if fournisseur_id:
+                    cur.execute("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (cout_total, fournisseur_id))
+
+                # 5. Enregistrer la transaction comme une sortie d'argent
+                description = f"Achat: {quantite}x {nom_produit}"
+                cur.execute(
+                    "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id, partenaire_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?, ?)",
+                    (description, -cout_total, 'Achat Produit', user_id, fournisseur_id)
+                )
+            return True, "Achat enregistré avec succès."
+        except Exception as e:
+            print(f"Erreur lors de l'enregistrement de l'achat: {e}")
+            return False, "Une erreur est survenue lors de l'enregistrement de l'achat."
 
     @staticmethod
     def record_salary_payment(employee_id, montant, user_id):

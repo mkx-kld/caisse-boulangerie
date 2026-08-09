@@ -287,6 +287,8 @@ TEXTS = {
         # --- Clôture de Caisse & Rapports ---
         "unsold_loss_description": "خسارة غير مباعة: {qte}x {nom}",
         "unsold_loss_success": "تم تسجيل الخسائر وإعادة ضبط المخزون اليومي بنجاح.",
+        "unsold_loss_error": "حدث خطأ أثناء تسجيل الخسائر. لم يتم تعديل أي بيانات.",
+        "operation_failed_error": "حدث خطأ أثناء العملية. لم يتم حفظ أي تعديل.",
         "no_user_for_closure_error": "لا يمكن بدء الإغلاق لأنه لم يتم تحديد أي مستخدم.",
         "service_end_report_title": "تقرير نهاية الخدمة",
         "final_daily_report_title": "التقرير النهائي لليوم",

@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime
 
-from database.db_manager import execute_query
+from database.db_manager import execute_query, transaction
 from translations import get_text
 from config import FONDS_DE_CAISSE
 
@@ -174,15 +174,22 @@ class VendeurFrame(tk.Frame):
         if choix == 'journee':
             invendus = InvendusWindow(self).show()
             if invendus is None: return
-            
+
             id_admin = self.main_controller.user_id
-            for item in invendus:
-                description = get_text("unsold_loss_description").format(qte=item['qte'], nom=item['nom'])
-                execute_query("INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?)", (description, -item['cout_perte'], 'Perte Invendus', id_admin))
-                execute_query("UPDATE produits SET stock = 0 WHERE id = ?", (item['id'],))
-            
             if invendus:
-                messagebox.showinfo(get_text("success"), get_text("unsold_loss_success"), parent=self)
+                try:
+                    with transaction() as cur:
+                        for item in invendus:
+                            description = get_text("unsold_loss_description").format(qte=item['qte'], nom=item['nom'])
+                            cur.execute(
+                                "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?)",
+                                (description, -item['cout_perte'], 'Perte Invendus', id_admin)
+                            )
+                            cur.execute("UPDATE produits SET stock = 0 WHERE id = ?", (item['id'],))
+                    messagebox.showinfo(get_text("success"), get_text("unsold_loss_success"), parent=self)
+                except Exception as e:
+                    print(f"Erreur lors de l'enregistrement des pertes invendus: {e}")
+                    messagebox.showerror(get_text("error"), get_text("unsold_loss_error"), parent=self)
             
         self.afficher_rapport_final(choix)
 
@@ -199,13 +206,15 @@ class VendeurFrame(tk.Frame):
             nom_vendeur_rapport = self.main_controller.nom_utilisateur
             ventes_query = "SELECT SUM(total) FROM ventes WHERE vendeur_id = ? AND date(date_vente) = ?"
             ventes_params = (id_vendeur, today)
-            depenses_query = "SELECT SUM(montant) FROM transactions WHERE vendeur_id = ? AND date(date) = ?"
+            # La perte des invendus est une perte de STOCK, pas une sortie d'argent :
+            # elle est exclue du solde de caisse.
+            depenses_query = "SELECT SUM(montant) FROM transactions WHERE vendeur_id = ? AND date(date) = ? AND type_transaction != 'Perte Invendus'"
             depenses_params = (id_vendeur, today)
         else: # 'journee'
             titre_rapport = get_text("final_daily_report_title")
             ventes_query = "SELECT SUM(total) FROM ventes WHERE date(date_vente) = ?"
             ventes_params = (today,)
-            depenses_query = "SELECT SUM(montant) FROM transactions WHERE date(date) = ?"
+            depenses_query = "SELECT SUM(montant) FROM transactions WHERE date(date) = ? AND type_transaction != 'Perte Invendus'"
             depenses_params = (today,)
             
         result_ventes = execute_query(ventes_query, ventes_params, fetch='one')

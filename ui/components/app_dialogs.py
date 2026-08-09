@@ -12,7 +12,8 @@ from translations import get_text
 # Imports depuis nos nouveaux modules
 from .base_toplevel import DynamicToplevel
 from .input_popups import CalculatorPopup, KeyboardPopup, CalendarPopup
-from database.db_manager import execute_query, get_prix_pour_partenaire
+from database.db_manager import execute_query, get_prix_pour_partenaire, transaction
+from services.partner_service import PartnerService
 
 from utils import format_currency
 
@@ -105,19 +106,23 @@ class TransformationStockWindow(DynamicToplevel):
 
         # --- Exécution des requêtes ---
         if messagebox.askyesno("تأكيد التحويل", f"هل أنت متأكد من تحويل {quantite} من '{source_name}' إلى '{dest_name}'؟", parent=self):
-            # 1. Soustraire du stock source
-            execute_query("UPDATE produits SET stock = stock - ? WHERE id = ?", (quantite, source_id))
-
-            # 2. Ajouter au stock destination
-            execute_query("UPDATE produits SET stock = stock + ? WHERE id = ?", (quantite, dest_id))
-
-            # 3. Enregistrer la transaction pour la traçabilité
             user_id = self.main_controller.user_id
             date_trans = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            execute_query(
-                "INSERT INTO stock_transformations (source_produit_id, destination_produit_id, quantite, date_transformation, user_id) VALUES (?, ?, ?, ?, ?)",
-                (source_id, dest_id, quantite, date_trans, user_id)
-            )
+            try:
+                with transaction() as cur:
+                    # 1. Soustraire du stock source
+                    cur.execute("UPDATE produits SET stock = stock - ? WHERE id = ?", (quantite, source_id))
+                    # 2. Ajouter au stock destination
+                    cur.execute("UPDATE produits SET stock = stock + ? WHERE id = ?", (quantite, dest_id))
+                    # 3. Enregistrer la transformation pour la traçabilité
+                    cur.execute(
+                        "INSERT INTO stock_transformations (source_produit_id, destination_produit_id, quantite, date_transformation, user_id) VALUES (?, ?, ?, ?, ?)",
+                        (source_id, dest_id, quantite, date_trans, user_id)
+                    )
+            except Exception as e:
+                print(f"Erreur lors de la transformation de stock: {e}")
+                messagebox.showerror("خطأ", "حدث خطأ أثناء التحويل. لم يتم تعديل أي مخزون.", parent=self)
+                return
 
             messagebox.showinfo("نجاح", "تم التحويل بنجاح.", parent=self)
             self.parent.charger_donnees_page() # Rafraîchir le panneau parent
@@ -380,23 +385,31 @@ class VenteCreditWindow(DynamicToplevel):
         if self.partenaire['type'] == 'client_pro':
             confirm_msg = get_text("confirm_delivery_message").format(amount=montant_total)
             if not messagebox.askyesno(get_text("confirm"), confirm_msg, parent=self): return
-            for item in self.panier:
-                execute_query("INSERT INTO livraisons_clients (partenaire_id, produit_id, quantite, prix_vente_unitaire, montant_total, date_livraison) VALUES (?, ?, ?, ?, ?, ?)", (self.partenaire['id'], item['id'], item['qte'], item['prix'], item['total'], date_operation))
-                execute_query("UPDATE produits SET stock = stock - ? WHERE id = ?", (item['qte'], item['id']))
-            execute_query("UPDATE partenaires SET solde_credit = solde_credit + ? WHERE id = ?", (montant_total, self.partenaire['id']))
+            # Réutilise la même logique atomique et compatible produits composés
+            # que le reste de l'application (une seule source de vérité pour le stock).
+            user_id = self.parent.main_controller.user_id
+            success, message = PartnerService.add_credit_sale(self.partenaire['id'], self.panier, user_id)
+            if not success:
+                messagebox.showerror(get_text("error"), message, parent=self)
+                return
             messagebox.showinfo(get_text("success"), get_text("delivery_success_message"), parent=self)
         else: # Achat
             confirm_msg = f"هل أنت متأكد من تسجيل شراء بمبلغ {montant_total:.2f} د.ج؟\nسيتم إضافة هذا المبلغ إلى دين المورد."
             if not messagebox.askyesno("تأكيد الشراء", confirm_msg, parent=self): return
             user_id = self.parent.main_controller.user_id
-            for item in self.panier:
-                # CORRECTION : La logique d'enregistrement est maintenant complète et correcte
-                execute_query(
-                    "INSERT INTO stock_entries (produit_id, quantite_ajoutee, prix_achat_unitaire, cout_total, date_ajout, user_id, partenaire_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (item['id'], item['qte'], item['prix'], item['total'], date_operation, user_id, self.partenaire['id'])
-                )
-                execute_query("UPDATE produits SET stock = stock + ? WHERE id = ?", (item['qte'], item['id']))
-            execute_query("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (montant_total, self.partenaire['id']))
+            try:
+                with transaction() as cur:
+                    for item in self.panier:
+                        cur.execute(
+                            "INSERT INTO stock_entries (produit_id, quantite_ajoutee, prix_achat_unitaire, cout_total, date_ajout, user_id, partenaire_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            (item['id'], item['qte'], item['prix'], item['total'], date_operation, user_id, self.partenaire['id'])
+                        )
+                        cur.execute("UPDATE produits SET stock = stock + ? WHERE id = ?", (item['qte'], item['id']))
+                    cur.execute("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (montant_total, self.partenaire['id']))
+            except Exception as e:
+                print(f"Erreur lors de l'enregistrement de l'achat fournisseur: {e}")
+                messagebox.showerror("خطأ", "حدث خطأ أثناء تسجيل الشراء. لم يتم حفظ أي تعديل.", parent=self)
+                return
             messagebox.showinfo("نجاح", "تم تسجيل عملية الشراء بنجاح.", parent=self)
 
         if self.on_success_callback:
