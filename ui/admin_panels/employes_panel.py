@@ -21,7 +21,7 @@ class EmployesPanel(ctk.CTkFrame):
 
         style = ttk.Style(self)
         style.configure("Employes.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
-        style.configure("Employes.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=TEXT_PRIMARY, borderwidth=0)
+        style.configure("Employes.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
         style.map("Employes.Treeview", background=[("selected", ACCENT_DARK)], foreground=[("selected", WHITE)])
         style.map("Employes.Treeview.Heading", background=[("active", ACCENT_DARK)])
 

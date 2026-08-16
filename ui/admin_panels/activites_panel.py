@@ -77,7 +77,7 @@ class ActivitesPanel(ctk.CTkFrame):
         report_frame.rowconfigure(0, weight=1); report_frame.columnconfigure(0, weight=1)
         style = ttk.Style(self)
         style.configure("Activity.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
-        style.configure("Activity.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=TEXT_PRIMARY, borderwidth=0)
+        style.configure("Activity.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
         style.map('Activity.Treeview', background=[('selected', ACCENT_DARK)], foreground=[('selected', WHITE)])
         style.map('Activity.Treeview.Heading', background=[('active', ACCENT_DARK)])
         self.tree_activites = ttk.Treeview(report_frame, columns=("partner", "user", "type", "amount", "date", "description"), show="headings", style="Activity.Treeview")

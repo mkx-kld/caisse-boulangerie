@@ -40,11 +40,13 @@ class CartPanel(ctk.CTkFrame):
             background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0,
         )
         style.map("Panier.Treeview", background=[("selected", ACCENT_DARK)], foreground=[("selected", CREAM_TEXT)])
+        # Le thème ttk "clam" (voir apply_appearance) applique correctement
+        # le fond personnalisé des en-têtes : texte crème bien lisible dessus.
         style.configure(
             "Panier.Treeview.Heading", font=("Cairo", 19, "bold"),
-            background=ACCENT_DARK, foreground=TEXT_PRIMARY, borderwidth=0,
+            background=ACCENT_DARK, foreground=CREAM_TEXT, borderwidth=0,
         )
-        style.map("Panier.Treeview.Heading", background=[("active", ACCENT_DARK)], foreground=[("active", TEXT_PRIMARY)])
+        style.map("Panier.Treeview.Heading", background=[("active", ACCENT_DARK)], foreground=[("active", CREAM_TEXT)])
 
         # --- Treeview pour le Panier ---
         # Ordre de gauche à droite : Total, Prix, Quantité, Produit — pour

@@ -4,6 +4,8 @@
 # Toute nouvelle page doit réutiliser ces constantes, jamais de couleurs inventées.
 
 import customtkinter as ctk
+import tkinter as tk
+from tkinter import ttk
 
 # --- Palette (codes exacts, ne pas modifier) ---
 BG_PAGE = "#FBF3E7"        # Fond de page (crème)
@@ -33,3 +35,46 @@ def apply_appearance():
     """Force le mode clair pour respecter la charte, quel que soit le thème système."""
     ctk.set_appearance_mode("light")
     ctk.set_default_color_theme("blue")  # neutre, on surcharge toutes les couleurs nous-mêmes
+
+    # Thème ttk "clam" au lieu du thème natif Windows ("vista") : ce dernier
+    # ignore silencieusement le fond personnalisé des en-têtes de Treeview
+    # (Treeview.Heading), ce qui rendait le texte des en-têtes illisible
+    # (texte clair sur fond natif clair, au lieu du fond caramel voulu).
+    # "clam" respecte toutes les couleurs personnalisées et reste cohérent
+    # avec le style plat de la charte.
+    try:
+        ttk.Style().theme_use("clam")
+    except Exception:
+        pass
+
+    # --- Menus déroulants (ttk.Combobox), une seule fois pour toute
+    # l'appli : fond clair, texte brun, bordure beige, au lieu du gris/blanc
+    # Windows par défaut.
+    style = ttk.Style()
+    style.configure(
+        "TCombobox",
+        fieldbackground=WHITE, background=WHITE, foreground=TEXT_PRIMARY,
+        bordercolor=BORDER, arrowcolor=ACCENT_DARK, selectbackground=WHITE,
+        selectforeground=TEXT_PRIMARY, padding=5, font=(FONT_FAMILY, 16),
+    )
+    style.map(
+        "TCombobox",
+        fieldbackground=[("readonly", WHITE), ("disabled", BORDER)],
+        foreground=[("readonly", TEXT_PRIMARY)],
+        selectbackground=[("readonly", WHITE)],
+        selectforeground=[("readonly", TEXT_PRIMARY)],
+        bordercolor=[("focus", ACCENT_DARK)],
+    )
+
+    # La liste qui s'ouvre au clic n'est pas un widget ttk (un Listbox Tk
+    # classique) : elle se règle via la base d'options, pas via ttk.Style.
+    # Élément survolé/sélectionné en caramel foncé + texte clair (ACCENT_DARK
+    # plutôt que ACCENT : contraste insuffisant pour du texte blanc dessus,
+    # voir la charte).
+    root = tk._default_root
+    if root is not None:
+        root.option_add("*TCombobox*Listbox.background", WHITE)
+        root.option_add("*TCombobox*Listbox.foreground", TEXT_PRIMARY)
+        root.option_add("*TCombobox*Listbox.selectBackground", ACCENT_DARK)
+        root.option_add("*TCombobox*Listbox.selectForeground", WHITE)
+        root.option_add("*TCombobox*Listbox.font", f"{{{FONT_FAMILY}}} 16")

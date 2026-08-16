@@ -88,10 +88,7 @@ class PartenairesPanel(ctk.CTkFrame):
 
         style = ttk.Style(self)
         style.configure("Details.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
-        # foreground en brun foncé (pas blanc) : sur Windows, le thème natif
-        # ignore le fond personnalisé des en-têtes, un texte blanc devient
-        # alors invisible sur fond clair natif.
-        style.configure("Details.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=TEXT_PRIMARY, borderwidth=0)
+        style.configure("Details.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
         style.map("Details.Treeview.Heading", background=[("active", ACCENT_DARK)])
 
         self.history_tree = ttk.Treeview(hist_frame, columns=("desc", "amount", "type", "date"), show="headings", style="Details.Treeview")
@@ -115,7 +112,7 @@ class PartenairesPanel(ctk.CTkFrame):
         liste_container.rowconfigure(0, weight=1); liste_container.columnconfigure(0, weight=1)
         style = ttk.Style(self)
         style.configure("Partenaires.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
-        style.configure("Partenaires.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=TEXT_PRIMARY, borderwidth=0)
+        style.configure("Partenaires.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
         style.map('Partenaires.Treeview', foreground=[('selected', WHITE)], background=[('selected', ACCENT_DARK)])
         style.map('Partenaires.Treeview.Heading', background=[('active', ACCENT_DARK)])
         self.partners_tree = ttk.Treeview(liste_container, columns=("solde", "type", "nom"), show="headings", style="Partenaires.Treeview")

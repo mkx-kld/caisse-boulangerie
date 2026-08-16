@@ -29,9 +29,9 @@ class CreditManagementFrame(ctk.CTkFrame):
         # --- Style Treeview (lisibilité tactile, mêmes couleurs que l'écran de vente) ---
         style = ttk.Style(self)
         style.configure("Credit.Treeview", font=("Cairo", 16), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
-        style.configure("Credit.Treeview.Heading", font=("Cairo", 18, "bold"), background=ACCENT_DARK, foreground=TEXT_PRIMARY, borderwidth=0)
+        style.configure("Credit.Treeview.Heading", font=("Cairo", 18, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
         style.map('Credit.Treeview', background=[('selected', ACCENT_DARK)], foreground=[('selected', WHITE)])
-        style.map('Credit.Treeview.Heading', background=[('active', ACCENT_DARK)], foreground=[('active', TEXT_PRIMARY)])
+        style.map('Credit.Treeview.Heading', background=[('active', ACCENT_DARK)], foreground=[('active', WHITE)])
 
         self.columnconfigure(0, weight=1); self.columnconfigure(1, weight=2); self.columnconfigure(2, weight=1)
         self.rowconfigure(1, weight=1)
