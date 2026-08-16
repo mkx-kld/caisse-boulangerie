@@ -33,19 +33,43 @@ class ActivitesPanel(ctk.CTkFrame):
         filter_frame = tk.LabelFrame(self, text=f" {get_text('filters_title')} ", font=("Cairo", 19, "bold"), bg=WHITE, fg=ACCENT_DARK, bd=1, relief="solid", labelanchor="ne", padx=15, pady=15)
         filter_frame.grid(row=1, column=0, padx=25, pady=10, sticky="ew")
         font_label = ("Cairo", 17); font_entry = ("Cairo", 16)
-        tk.Label(filter_frame, text=get_text("filter_from_date"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
-        tk.Entry(filter_frame, textvariable=self.start_date_var, font=font_entry, width=12, state="readonly").pack(side="right")
-        ctk.CTkButton(filter_frame, text="📅", width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_calendar(self.start_date_var)).pack(side="right", padx=(0, 10))
-        tk.Label(filter_frame, text=get_text("filter_to_date"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
-        tk.Entry(filter_frame, textvariable=self.end_date_var, font=font_entry, width=12, state="readonly").pack(side="right")
-        ctk.CTkButton(filter_frame, text="📅", width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_calendar(self.end_date_var)).pack(side="right", padx=(0, 20))
-        tk.Label(filter_frame, text=get_text("filter_type"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
+
+        # --- Ligne 1 : chaque étiquette juste à côté de son champ, dans
+        # l'ordre de lecture arabe (droite à gauche : Du, Au, Type, Recherche). ---
+        fields_row = tk.Frame(filter_frame, bg=WHITE)
+        fields_row.pack(fill="x", pady=(0, 12))
+
+        tk.Label(fields_row, text=get_text("filter_from_date"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
+        tk.Entry(fields_row, textvariable=self.start_date_var, font=font_entry, width=12, state="readonly").pack(side="right")
+        ctk.CTkButton(fields_row, text="📅", width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_calendar(self.start_date_var)).pack(side="right", padx=(4, 20))
+
+        tk.Label(fields_row, text=get_text("filter_to_date"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
+        tk.Entry(fields_row, textvariable=self.end_date_var, font=font_entry, width=12, state="readonly").pack(side="right")
+        ctk.CTkButton(fields_row, text="📅", width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_calendar(self.end_date_var)).pack(side="right", padx=(4, 20))
+
+        tk.Label(fields_row, text=get_text("filter_type"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
         type_options = [get_text("filter_all"), get_text("filter_income"), get_text("filter_expenses")]
-        ttk.Combobox(filter_frame, textvariable=self.type_filter_var, values=type_options, state="readonly", font=font_entry, width=15).pack(side="right", padx=(0, 20))
-        tk.Label(filter_frame, text=get_text("filter_search"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
-        tk.Entry(filter_frame, textvariable=self.search_var, font=font_entry, width=30).pack(side="right", padx=(0, 20), fill="x", expand=True)
-        ctk.CTkButton(filter_frame, text=get_text("filter_button"), font=font(17, "bold"), height=44, corner_radius=8, fg_color=ACCENT_DARK, hover_color=ACCENT, text_color=WHITE, command=self.charger_donnees).pack(side="left", padx=5, ipady=12)
-        ctk.CTkButton(filter_frame, text=get_text("reset_button"), font=font(17, "bold"), height=44, corner_radius=8, fg_color=TEXT_SECONDARY, hover_color=ACCENT_DARK, text_color=WHITE, command=self.reinitialiser_filtres).pack(side="left", padx=5, ipady=12)
+        ttk.Combobox(fields_row, textvariable=self.type_filter_var, values=type_options, state="readonly", font=font_entry, width=14).pack(side="right", padx=(0, 20))
+
+        tk.Label(fields_row, text=get_text("filter_search"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
+        tk.Entry(fields_row, textvariable=self.search_var, font=font_entry).pack(side="right", fill="x", expand=True)
+
+        # --- Ligne 2 : les boutons d'action, sur leur propre ligne avec une
+        # largeur calée sur leur texte — avant, ils partageaient la ligne des
+        # champs et se faisaient écraser (voire disparaître complètement)
+        # par le champ de recherche extensible ("Actualiser" coupé en "ctua"). ---
+        actions_row = tk.Frame(filter_frame, bg=WHITE)
+        actions_row.pack(fill="x")
+        btn_font = font(17, "bold")
+        for text, color, hover, cmd in [
+            (get_text("filter_button"), ACCENT_DARK, ACCENT, self.charger_donnees),
+            (get_text("reset_button"), TEXT_SECONDARY, ACCENT_DARK, self.reinitialiser_filtres),
+        ]:
+            largeur = max(140, btn_font.measure(text) + 50)
+            ctk.CTkButton(
+                actions_row, text=text, font=btn_font, height=44, width=largeur, corner_radius=8,
+                fg_color=color, hover_color=hover, text_color=WHITE, command=cmd,
+            ).pack(side="left", padx=5, ipady=12)
 
     def creer_rapport_et_totaux(self):
         report_frame = tk.LabelFrame(self, text=f" {get_text('activity_report_title')} ", font=("Cairo", 22, "bold"), bg=WHITE, fg=ACCENT_DARK, bd=1, relief="solid", labelanchor="ne", padx=10, pady=10)
@@ -53,7 +77,7 @@ class ActivitesPanel(ctk.CTkFrame):
         report_frame.rowconfigure(0, weight=1); report_frame.columnconfigure(0, weight=1)
         style = ttk.Style(self)
         style.configure("Activity.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
-        style.configure("Activity.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
+        style.configure("Activity.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=TEXT_PRIMARY, borderwidth=0)
         style.map('Activity.Treeview', background=[('selected', ACCENT_DARK)], foreground=[('selected', WHITE)])
         style.map('Activity.Treeview.Heading', background=[('active', ACCENT_DARK)])
         self.tree_activites = ttk.Treeview(report_frame, columns=("partner", "user", "type", "amount", "date", "description"), show="headings", style="Activity.Treeview")

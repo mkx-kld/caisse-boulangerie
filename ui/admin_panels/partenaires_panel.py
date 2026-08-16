@@ -28,6 +28,11 @@ class PartenairesPanel(ctk.CTkFrame):
 
         self.type_map = {get_text("partner_type_supplier"): "fournisseur", get_text("partner_type_pro_client"): "client_pro"}
         self.type_reverse_map = {v: k for k, v in self.type_map.items()}
+        # Carte d'AFFICHAGE uniquement (pas de sélection) : la liste peut
+        # aussi contenir des clients particuliers, créés depuis la page
+        # Gestion des crédits — sans ça, "client_particulier" s'affichait
+        # tel quel (non traduit) au lieu de "Client particulier".
+        self.type_display_map = {**self.type_reverse_map, "client_particulier": get_text("partner_type_private_client")}
         self.paiement_map = {get_text("payment_mode_daily"): "journalier", get_text("payment_mode_monthly"): "mensuel"}
         self.paiement_reverse_map = {v: k for k, v in self.paiement_map.items()}
 
@@ -66,7 +71,11 @@ class PartenairesPanel(ctk.CTkFrame):
         btn_config = {'font': font(16, "bold"), 'text_color': WHITE, 'corner_radius': 8, 'height': 48}
 
         self.btn_gerer_prix = ctk.CTkButton(self.actions_frame, text=get_text("manage_prices_button"), fg_color=ACCENT_DARK, hover_color=ACCENT, **btn_config, command=self.open_price_manager)
-        self.btn_operation = ctk.CTkButton(self.actions_frame, fg_color=ACCENT_DARK, hover_color=ACCENT, **btn_config, command=self.open_credit_sale)
+        # Texte par défaut à la création (sinon CTkButton affiche
+        # littéralement "CTkButton" tant qu'aucun partenaire n'est
+        # sélectionné) ; enable_details_panel() le remplace par le bon
+        # libellé selon le type de partenaire choisi.
+        self.btn_operation = ctk.CTkButton(self.actions_frame, text=get_text("credit_sale_button_client"), fg_color=ACCENT_DARK, hover_color=ACCENT, **btn_config, command=self.open_credit_sale)
         self.btn_paiement = ctk.CTkButton(self.actions_frame, text=get_text("register_payment_button"), fg_color=SUCCESS, hover_color=ACCENT_DARK, **btn_config, command=self.open_payment_window)
 
         self.btn_paiement.pack(side="right", expand=True, fill="x", padx=2, ipady=12)
@@ -79,7 +88,10 @@ class PartenairesPanel(ctk.CTkFrame):
 
         style = ttk.Style(self)
         style.configure("Details.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
-        style.configure("Details.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
+        # foreground en brun foncé (pas blanc) : sur Windows, le thème natif
+        # ignore le fond personnalisé des en-têtes, un texte blanc devient
+        # alors invisible sur fond clair natif.
+        style.configure("Details.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=TEXT_PRIMARY, borderwidth=0)
         style.map("Details.Treeview.Heading", background=[("active", ACCENT_DARK)])
 
         self.history_tree = ttk.Treeview(hist_frame, columns=("desc", "amount", "type", "date"), show="headings", style="Details.Treeview")
@@ -103,7 +115,7 @@ class PartenairesPanel(ctk.CTkFrame):
         liste_container.rowconfigure(0, weight=1); liste_container.columnconfigure(0, weight=1)
         style = ttk.Style(self)
         style.configure("Partenaires.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
-        style.configure("Partenaires.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
+        style.configure("Partenaires.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=TEXT_PRIMARY, borderwidth=0)
         style.map('Partenaires.Treeview', foreground=[('selected', WHITE)], background=[('selected', ACCENT_DARK)])
         style.map('Partenaires.Treeview.Heading', background=[('active', ACCENT_DARK)])
         self.partners_tree = ttk.Treeview(liste_container, columns=("solde", "type", "nom"), show="headings", style="Partenaires.Treeview")
@@ -149,7 +161,7 @@ class PartenairesPanel(ctk.CTkFrame):
 
         nom, tel, p_type, mode_p = partenaire_form_data
         self.nom_var.set(nom); self.tel_var.set(tel or "")
-        self.type_var.set(self.type_reverse_map.get(p_type, "")); self.paiement_var.set(self.paiement_reverse_map.get(mode_p, ""))
+        self.type_var.set(self.type_display_map.get(p_type, "")); self.paiement_var.set(self.paiement_reverse_map.get(mode_p, ""))
         self.selected_partenaire_data = execute_query("SELECT id, nom, telephone, type_partenaire, mode_paiement, solde_credit FROM partenaires WHERE id=?", (self.selected_partenaire_id,), fetch='one')
         self.enable_details_panel()
         self.load_full_history()
@@ -250,7 +262,7 @@ class PartenairesPanel(ctk.CTkFrame):
         for row in self.partners_tree.get_children(): self.partners_tree.delete(row)
         partenaires = execute_query("SELECT id, nom, type_partenaire, solde_credit FROM partenaires ORDER BY nom", fetch='all') or []
         for p_id, nom, p_type, solde in partenaires:
-            type_ar = self.type_reverse_map.get(p_type, p_type)
+            type_ar = self.type_display_map.get(p_type, p_type)
             # Solde positif = le client nous doit de l'argent (créance pour nous)
             # Solde négatif = nous devons de l'argent au fournisseur (dette pour nous)
             tag = 'creance' if solde > 0 else ('dette' if solde < 0 else '')

@@ -9,7 +9,6 @@ from PIL import Image, ImageOps
 from datetime import datetime
 
 from database.db_manager import execute_query
-from ui.components.input_popups import CalculatorPopup, KeyboardPopup, CalendarPopup
 from ui.components.app_dialogs import EmployeDetailsWindow # sera déplacé dans employee_dialogs
 from translations import get_text
 from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, ACCENT, font
@@ -22,7 +21,7 @@ class EmployesPanel(ctk.CTkFrame):
 
         style = ttk.Style(self)
         style.configure("Employes.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
-        style.configure("Employes.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
+        style.configure("Employes.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=TEXT_PRIMARY, borderwidth=0)
         style.map("Employes.Treeview", background=[("selected", ACCENT_DARK)], foreground=[("selected", WHITE)])
         style.map("Employes.Treeview.Heading", background=[("active", ACCENT_DARK)])
 
@@ -42,10 +41,10 @@ class EmployesPanel(ctk.CTkFrame):
         fields_frame = ctk.CTkFrame(form_container, fg_color="transparent")
         fields_frame.pack(pady=10)
 
-        self.nom_var = self.creer_champ_saisie(fields_frame, 0, get_text("employee_name"), 'keyboard')
-        self.poste_var = self.creer_champ_saisie(fields_frame, 1, get_text("employee_position"), 'keyboard')
-        self.salaire_var = self.creer_champ_saisie(fields_frame, 2, get_text("employee_salary"), 'calculator')
-        self.certificat_var = self.creer_champ_saisie(fields_frame, 3, get_text("health_cert_date"), 'calendar')
+        self.nom_var = self.creer_champ_saisie(fields_frame, 0, get_text("employee_name"))
+        self.poste_var = self.creer_champ_saisie(fields_frame, 1, get_text("employee_position"))
+        self.salaire_var = self.creer_champ_saisie(fields_frame, 2, get_text("employee_salary"))
+        self.certificat_var = self.creer_champ_saisie(fields_frame, 3, get_text("health_cert_date"))
 
         photo_frame = tk.Frame(fields_frame, bg=WHITE, width=200, height=200, highlightbackground=BORDER, highlightthickness=1)
         photo_frame.grid(row=4, column=0, columnspan=3, pady=15)
@@ -67,28 +66,12 @@ class EmployesPanel(ctk.CTkFrame):
         ctk.CTkButton(btn_actions_frame, text=get_text("delete_button"), fg_color=DANGER, hover_color=ACCENT_DARK, **btn_config, command=self.supprimer_employe).pack(fill="x", pady=3, ipady=12)
         ctk.CTkButton(btn_actions_frame, text=get_text("clear_button"), fg_color=TEXT_SECONDARY, hover_color=ACCENT_DARK, **btn_config, command=self.vider_champs).pack(fill="x", pady=3, ipady=12)
 
-    def creer_champ_saisie(self, parent, row, label_text, popup_type):
+    def creer_champ_saisie(self, parent, row, label_text):
         tk.Label(parent, text=label_text, font=("Cairo", 17), bg=WHITE, fg=TEXT_PRIMARY).grid(row=row, column=1, padx=5, pady=8, sticky="w")
         var = tk.StringVar()
         entry = tk.Entry(parent, textvariable=var, font=("Cairo", 17), justify="right", width=20, relief="solid", bd=1)
         entry.grid(row=row, column=0, padx=5, pady=8)
-
-        if popup_type == 'keyboard': btn_cmd = lambda v=var: self.open_popup(KeyboardPopup, v)
-        elif popup_type == 'calculator': btn_cmd = lambda v=var: self.open_popup(CalculatorPopup, v)
-        else: btn_cmd = lambda v=var: self.open_popup(CalendarPopup, v)
-
-        ctk.CTkButton(
-            parent, text="✏️", font=font(17), width=32, height=44, corner_radius=8,
-            fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER,
-            command=btn_cmd,
-        ).grid(row=row, column=2, padx=(5, 0))
         return var
-
-    def open_popup(self, popup_class, target_var):
-        """Ouvre une fenêtre popup et met à jour la variable cible avec le résultat."""
-        new_value = popup_class(self, initial_value=target_var.get()).show()
-        if new_value is not None:
-            target_var.set(new_value)
 
     def creer_panneau_liste(self):
         liste_container = tk.LabelFrame(self, text=f" {get_text('employee_list_title')} ", font=("Cairo", 22, "bold"), bg=WHITE, fg=ACCENT_DARK, bd=1, relief="solid", labelanchor="ne", padx=10, pady=10)

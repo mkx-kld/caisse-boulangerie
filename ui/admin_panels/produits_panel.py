@@ -7,7 +7,7 @@ from tkinter import ttk, messagebox, filedialog
 import os
 from PIL import Image, ImageOps
 
-from database.db_manager import execute_query
+from database.db_manager import execute_query, transaction
 from ui.components.app_dialogs import GestionCategoriesWindow # sera déplacé dans product_dialogs
 from ui.components.input_popups import CalculatorPopup, KeyboardPopup
 from translations import get_text
@@ -231,34 +231,63 @@ class ProduitsPanel(ctk.CTkFrame):
         return data
 
     def _save_product(self, query, params):
-        result = execute_query(query, params)
-        if not result:
-            messagebox.showerror(get_text("error"), "Impossible de sauvegarder le produit.", parent=self)
-            return
-        # Pour un UPDATE, execute_query renvoie True (pas l'id) : on reprend l'id déjà connu.
-        # Pour un INSERT, execute_query renvoie bien le lastrowid du nouveau produit.
-        produit_id = self.selected_produit_id if "UPDATE" in query.upper() else result
-        execute_query("DELETE FROM produit_composition WHERE produit_final_id = ?", (produit_id,))
+        """
+        Enregistre le produit (INSERT ou UPDATE) et sa recette (composition)
+        dans UNE SEULE transaction : soit les deux réussissent et sont
+        commités ensemble, soit une erreur survient et rien n'est écrit. Un
+        produit ne doit jamais pouvoir se retrouver enregistré sans sa
+        recette (ex: crash entre le DELETE de l'ancienne composition et
+        l'INSERT de la nouvelle).
+
+        Retourne True si tout a été enregistré, False sinon (le formulaire
+        n'est alors pas rechargé, pour que l'utilisateur puisse corriger).
+        """
         data = self._get_form_data()
         ing_name = data['ingredient_name']
-        ing_qte = data['qte_ingredient']
-        if ing_name and ing_name != get_text("no_ingredient") and ing_qte:
+        ing_qte_str = data['qte_ingredient']
+
+        # Valide la quantité d'ingrédient AVANT de toucher la base : si elle
+        # est invalide, on ne doit rien écrire du tout (ni le produit, ni la
+        # recette), plutôt que sauvegarder le produit sans sa recette.
+        ing_id = None
+        qte_float = None
+        if ing_name and ing_name != get_text("no_ingredient") and ing_qte_str:
             ing_id = self.all_products_map.get(ing_name)
             if ing_id:
                 try:
-                    qte_float = float(ing_qte)
-                    execute_query("INSERT INTO produit_composition (produit_final_id, ingredient_id, quantite_ingredient) VALUES (?, ?, ?)", (produit_id, ing_id, qte_float))
+                    qte_float = float(ing_qte_str)
                 except ValueError:
                     messagebox.showwarning(get_text("warning"), get_text("invalid_ingredient_quantity_warning"), parent=self)
+                    return False
+
+        try:
+            with transaction() as cur:
+                cur.execute(query, params)
+                # Pour un UPDATE, l'id est déjà connu ; pour un INSERT, on
+                # récupère l'id de la ligne qui vient d'être créée.
+                produit_id = self.selected_produit_id if "UPDATE" in query.upper() else cur.lastrowid
+
+                cur.execute("DELETE FROM produit_composition WHERE produit_final_id = ?", (produit_id,))
+                if ing_id and qte_float is not None:
+                    cur.execute(
+                        "INSERT INTO produit_composition (produit_final_id, ingredient_id, quantite_ingredient) VALUES (?, ?, ?)",
+                        (produit_id, ing_id, qte_float)
+                    )
+        except Exception as e:
+            print(f"Erreur lors de la sauvegarde du produit: {e}")
+            messagebox.showerror(get_text("error"), "Impossible de sauvegarder le produit.", parent=self)
+            return False
+
+        return True
 
     def ajouter_produit(self):
         data = self._get_form_data()
         if not data['nom']: messagebox.showwarning(get_text("warning"), get_text("name_required_warning"), parent=self); return
         query = "INSERT INTO produits (nom, prix, prix_achat, categorie_id, origine, type, mode_gestion, photo_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path)
-        self._save_product(query, params)
-        messagebox.showinfo(get_text("success"), get_text("product_added_success"), parent=self)
-        self.charger_donnees_initiales()
+        if self._save_product(query, params):
+            messagebox.showinfo(get_text("success"), get_text("product_added_success"), parent=self)
+            self.charger_donnees_initiales()
 
     def modifier_produit(self):
         if not self.selected_produit_id: messagebox.showwarning(get_text("warning"), get_text("select_product_to_edit_warning"), parent=self); return
@@ -266,9 +295,9 @@ class ProduitsPanel(ctk.CTkFrame):
         if not data['nom']: messagebox.showwarning(get_text("warning"), get_text("name_required_warning"), parent=self); return
         query = "UPDATE produits SET nom=?, prix=?, prix_achat=?, categorie_id=?, origine=?, type=?, mode_gestion=?, photo_path=? WHERE id=?"
         params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path, self.selected_produit_id)
-        self._save_product(query, params)
-        messagebox.showinfo(get_text("success"), get_text("product_edited_success"), parent=self)
-        self.charger_donnees_initiales()
+        if self._save_product(query, params):
+            messagebox.showinfo(get_text("success"), get_text("product_edited_success"), parent=self)
+            self.charger_donnees_initiales()
 
     def vider_champs(self, keep_selection=False):
         if not keep_selection:
