@@ -1,6 +1,7 @@
 # Fichier: ui/admin_panels/activites_panel.py (Version avec logique financière corrigée)
 
 import tkinter as tk
+import customtkinter as ctk
 from tkinter import ttk, messagebox
 from datetime import datetime, date
 
@@ -8,10 +9,11 @@ from database.db_manager import execute_query
 from ui.components.input_popups import CalendarPopup
 from translations import get_text
 from utils import format_currency
+from ..theme import BG_PAGE, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, TOTAL_BANNER, CREAM_TEXT, font
 
-class ActivitesPanel(tk.Frame):
+class ActivitesPanel(ctk.CTkFrame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, fg_color=BG_PAGE, corner_radius=0)
         self.controller = controller
         self.main_controller = self.controller.controller
 
@@ -19,40 +21,41 @@ class ActivitesPanel(tk.Frame):
         self.end_date_var = tk.StringVar(value=date.today().strftime('%Y-%m-%d'))
         self.type_filter_var = tk.StringVar(value=get_text("filter_all"))
         self.search_var = tk.StringVar()
-        
+
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
 
-        tk.Label(self, text=get_text("activity_page_title"), font=("Cairo", 32, "bold"), bg="#eaf0f6", fg="#2c3e50").grid(row=0, column=0, pady=20)
+        ctk.CTkLabel(self, text=get_text("activity_page_title"), font=font(32, "bold"), text_color=TEXT_PRIMARY).grid(row=0, column=0, pady=20)
         self.creer_filtres()
         self.creer_rapport_et_totaux()
-        
+
     def creer_filtres(self):
-        filter_frame = tk.LabelFrame(self, text=f" {get_text('filters_title')} ", font=("Cairo", 16, "bold"), bg="white", fg="#34495e", padx=15, pady=15)
+        filter_frame = tk.LabelFrame(self, text=f" {get_text('filters_title')} ", font=("Cairo", 19, "bold"), bg=WHITE, fg=ACCENT_DARK, bd=1, relief="solid", labelanchor="ne", padx=15, pady=15)
         filter_frame.grid(row=1, column=0, padx=25, pady=10, sticky="ew")
-        font_label = ("Cairo", 14); font_entry = ("Cairo", 12)
-        tk.Label(filter_frame, text=get_text("filter_from_date"), font=font_label, bg="white").pack(side="right", padx=(10, 5))
+        font_label = ("Cairo", 17); font_entry = ("Cairo", 16)
+        tk.Label(filter_frame, text=get_text("filter_from_date"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
         tk.Entry(filter_frame, textvariable=self.start_date_var, font=font_entry, width=12, state="readonly").pack(side="right")
-        tk.Button(filter_frame, text="📅", command=lambda: self.open_calendar(self.start_date_var)).pack(side="right", padx=(0, 10))
-        tk.Label(filter_frame, text=get_text("filter_to_date"), font=font_label, bg="white").pack(side="right", padx=(10, 5))
+        ctk.CTkButton(filter_frame, text="📅", width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_calendar(self.start_date_var)).pack(side="right", padx=(0, 10))
+        tk.Label(filter_frame, text=get_text("filter_to_date"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
         tk.Entry(filter_frame, textvariable=self.end_date_var, font=font_entry, width=12, state="readonly").pack(side="right")
-        tk.Button(filter_frame, text="📅", command=lambda: self.open_calendar(self.end_date_var)).pack(side="right", padx=(0, 20))
-        tk.Label(filter_frame, text=get_text("filter_type"), font=font_label, bg="white").pack(side="right", padx=(10, 5))
+        ctk.CTkButton(filter_frame, text="📅", width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_calendar(self.end_date_var)).pack(side="right", padx=(0, 20))
+        tk.Label(filter_frame, text=get_text("filter_type"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
         type_options = [get_text("filter_all"), get_text("filter_income"), get_text("filter_expenses")]
         ttk.Combobox(filter_frame, textvariable=self.type_filter_var, values=type_options, state="readonly", font=font_entry, width=15).pack(side="right", padx=(0, 20))
-        tk.Label(filter_frame, text=get_text("filter_search"), font=font_label, bg="white").pack(side="right", padx=(10, 5))
+        tk.Label(filter_frame, text=get_text("filter_search"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).pack(side="right", padx=(10, 5))
         tk.Entry(filter_frame, textvariable=self.search_var, font=font_entry, width=30).pack(side="right", padx=(0, 20), fill="x", expand=True)
-        tk.Button(filter_frame, text=get_text("filter_button"), font=("Cairo", 14, "bold"), bg="#2980b9", fg="white", command=self.charger_donnees).pack(side="left", padx=5)
-        tk.Button(filter_frame, text=get_text("reset_button"), font=("Cairo", 14, "bold"), bg="#7f8c8d", fg="white", command=self.reinitialiser_filtres).pack(side="left", padx=5)
+        ctk.CTkButton(filter_frame, text=get_text("filter_button"), font=font(17, "bold"), height=44, corner_radius=8, fg_color=ACCENT_DARK, hover_color=ACCENT, text_color=WHITE, command=self.charger_donnees).pack(side="left", padx=5, ipady=12)
+        ctk.CTkButton(filter_frame, text=get_text("reset_button"), font=font(17, "bold"), height=44, corner_radius=8, fg_color=TEXT_SECONDARY, hover_color=ACCENT_DARK, text_color=WHITE, command=self.reinitialiser_filtres).pack(side="left", padx=5, ipady=12)
 
     def creer_rapport_et_totaux(self):
-        report_frame = tk.LabelFrame(self, text=f" {get_text('activity_report_title')} ", font=("Cairo", 18, "bold"), bg="white", fg="#34495e", bd=2, relief="groove", padx=10, pady=10)
-        report_frame.grid(row=2, column=0, sticky="nsew", padx=25, pady=(5,15))
+        report_frame = tk.LabelFrame(self, text=f" {get_text('activity_report_title')} ", font=("Cairo", 22, "bold"), bg=WHITE, fg=ACCENT_DARK, bd=1, relief="solid", labelanchor="ne", padx=10, pady=10)
+        report_frame.grid(row=2, column=0, sticky="nsew", padx=25, pady=(5, 15))
         report_frame.rowconfigure(0, weight=1); report_frame.columnconfigure(0, weight=1)
         style = ttk.Style(self)
-        style.configure("Activity.Treeview", font=("Cairo", 14), rowheight=35)
-        style.configure("Activity.Treeview.Heading", font=("Cairo", 16, "bold"))
-        style.map('Activity.Treeview', background=[('selected', '#3498db')])
+        style.configure("Activity.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
+        style.configure("Activity.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
+        style.map('Activity.Treeview', background=[('selected', ACCENT_DARK)], foreground=[('selected', WHITE)])
+        style.map('Activity.Treeview.Heading', background=[('active', ACCENT_DARK)])
         self.tree_activites = ttk.Treeview(report_frame, columns=("partner", "user", "type", "amount", "date", "description"), show="headings", style="Activity.Treeview")
         self.tree_activites.heading("description", text=get_text("col_description"), anchor="e"); self.tree_activites.column("description", anchor="e", width=400)
         self.tree_activites.heading("date", text=get_text("col_date"), anchor="center"); self.tree_activites.column("date", anchor="center", width=180)
@@ -61,18 +64,18 @@ class ActivitesPanel(tk.Frame):
         self.tree_activites.heading("user", text=get_text("user_col"), anchor="center"); self.tree_activites.column("user", anchor="center", width=120)
         self.tree_activites.heading("partner", text=get_text("partner_col"), anchor="center"); self.tree_activites.column("partner", anchor="center", width=150)
         self.tree_activites.grid(row=0, column=0, sticky="nsew")
-        self.tree_activites.tag_configure('income', foreground='#27ae60')
-        self.tree_activites.tag_configure('expense', foreground='#c0392b')
+        self.tree_activites.tag_configure('income', foreground=SUCCESS)
+        self.tree_activites.tag_configure('expense', foreground=DANGER)
         scrollbar = ttk.Scrollbar(report_frame, orient="vertical", command=self.tree_activites.yview)
         scrollbar.grid(row=0, column=1, sticky="ns"); self.tree_activites.configure(yscrollcommand=scrollbar.set)
-        totals_frame = tk.Frame(self, bg="#2c3e50", pady=10)
+        totals_frame = ctk.CTkFrame(self, fg_color=TOTAL_BANNER, corner_radius=12)
         totals_frame.grid(row=3, column=0, sticky="ew", padx=25, pady=(0, 20))
         totals_frame.columnconfigure((0, 1, 2), weight=1)
         self.total_income_var = tk.StringVar(); self.total_expense_var = tk.StringVar(); self.net_balance_var = tk.StringVar()
-        font_total = ("Cairo", 18, "bold")
-        tk.Label(totals_frame, textvariable=self.net_balance_var, font=font_total, bg="#2c3e50", fg="white").grid(row=0, column=2)
-        tk.Label(totals_frame, textvariable=self.total_expense_var, font=font_total, bg="#2c3e50", fg="#e74c3c").grid(row=0, column=1)
-        tk.Label(totals_frame, textvariable=self.total_income_var, font=font_total, bg="#2c3e50", fg="#2ecc71").grid(row=0, column=0)
+        font_total = font(22, "bold")
+        ctk.CTkLabel(totals_frame, textvariable=self.net_balance_var, font=font_total, text_color=CREAM_TEXT).grid(row=0, column=2, pady=12)
+        ctk.CTkLabel(totals_frame, textvariable=self.total_expense_var, font=font_total, text_color=DANGER).grid(row=0, column=1, pady=12)
+        ctk.CTkLabel(totals_frame, textvariable=self.total_income_var, font=font_total, text_color=SUCCESS).grid(row=0, column=0, pady=12)
 
     def charger_donnees(self):
         for i in self.tree_activites.get_children(): self.tree_activites.delete(i)
@@ -91,16 +94,16 @@ class ActivitesPanel(tk.Frame):
         if search_term:
             trans_where_clauses.append("(t.description LIKE ? OR p.nom LIKE ?)")
             trans_params.extend([f"%{search_term}%", f"%{search_term}%"])
-        
+
         query_transactions = f"""
-            SELECT t.description, t.montant, t.type_transaction, t.date, u.username, p.nom 
-            FROM transactions t 
+            SELECT t.description, t.montant, t.type_transaction, t.date, u.username, p.nom
+            FROM transactions t
             LEFT JOIN users u ON t.vendeur_id = u.id
             LEFT JOIN partenaires p ON t.partenaire_id = p.id
             WHERE {' AND '.join(trans_where_clauses)}
         """
         transactions = execute_query(query_transactions, tuple(trans_params), fetch='all') or []
-        
+
         for desc, montant, type_trans, date_str, user, partner in transactions:
             # Si le montant est positif, c'est un REVENU
             if montant > 0:
@@ -120,7 +123,7 @@ class ActivitesPanel(tk.Frame):
             if search_term:
                 sales_where_clauses.append("u.username LIKE ?") # Recherche par nom d'utilisateur pour les ventes
                 sales_params.append(f"%{search_term}%")
-            
+
             query_sales = f"""
                 SELECT v.id, v.total, v.date_vente, u.username
                 FROM ventes v

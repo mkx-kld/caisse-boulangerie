@@ -13,6 +13,7 @@ from ui.login_frame import LoginFrame
 from ui.admin_frame import AdminFrame
 from ui.vendeur_frame import VendeurFrame
 from ui.components.app_dialogs import NotificationsWindow
+from translations import get_text
 
 class MainApp(tk.Tk):
     """
@@ -21,8 +22,16 @@ class MainApp(tk.Tk):
     """
     def __init__(self):
         super().__init__()
-        self.title("برنامج الخباز")
+        self.title(get_text("app_title"))
         self.attributes('-fullscreen', True)
+        # Force le focus au lancement : sans ça, si une autre application
+        # (ex: un jeu en plein écran) a le focus, la fenêtre de la caisse
+        # peut s'afficher sans recevoir les clics (aucun bouton ne répond).
+        # Pas de bascule -topmost ici : sur Windows, forcer puis retirer le
+        # premier plan par programme peut déclencher la protection
+        # anti-vol-de-focus de l'OS, qui repousse la fenêtre peu après.
+        self.lift()
+        self.focus_force()
         self.bind("<Escape>", self.quitter_plein_ecran)
         self.configure(bg="#cccccc")
 
@@ -99,13 +108,13 @@ class MainApp(tk.Tk):
                 
                 if jours_restants < 0:
                     self.notifications.append({
-                        'titre': "شهادة الصحة منتهية الصلاحية", 'nom': nom,
-                        'details': f"منذ {abs(jours_restants)} يوم", 'type': 'expiree'
+                        'titre': "notif_cert_expired_title", 'nom': nom,
+                        'details_key': "notif_cert_expired_details", 'jours': abs(jours_restants), 'type': 'expiree'
                     })
                 elif jours_restants <= 30:
                     self.notifications.append({
-                        'titre': "شهادة الصحة تنتهي قريبا", 'nom': nom,
-                        'details': f"في غضون {jours_restants} يوم", 'type': 'alerte'
+                        'titre': "notif_cert_expiring_title", 'nom': nom,
+                        'details_key': "notif_cert_expiring_details", 'jours': jours_restants, 'type': 'alerte'
                     })
             except (ValueError, TypeError):
                 # Ignore les dates mal formatées dans la base de données

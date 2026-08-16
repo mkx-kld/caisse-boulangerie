@@ -1,0 +1,4 @@
+customtkinter==6.0.0
+bcrypt==5.0.0
+tkcalendar==1.6.1
+pillow==11.3.0

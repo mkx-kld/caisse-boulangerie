@@ -1,66 +1,79 @@
 # Fichier: ui/login_frame.py
 # Version finale, entièrement traduite via get_text
 
-import tkinter as tk
+import customtkinter as ctk
 from tkinter import messagebox
-from PIL import Image, ImageTk
+from PIL import Image
 import os
 
 from database.db_manager import execute_query
+import translations
 from translations import get_text
 from security import verify_password
+from .theme import BG_PAGE, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, font, apply_appearance
 
-class LoginFrame(tk.Frame):
+class LoginFrame(ctk.CTkFrame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        apply_appearance()
+        super().__init__(parent, fg_color=BG_PAGE, corner_radius=0)
         self.controller = controller
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
-        
-        login_card = tk.Frame(self, bg="#ffffff", bd=1, relief="solid", highlightbackground="#d0d0d0", highlightthickness=1)
+
+        # --- Bouton de changement de langue (coin supérieur) ---
+        other_lang = "fr" if translations.current_language == "ar" else "ar"
+        ctk.CTkButton(
+            self, text=get_text("language_switch_button"), font=font(16, "bold"),
+            width=60, height=40, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY,
+            hover_color=BORDER, border_width=1, border_color=BORDER,
+            command=lambda: translations.set_language(other_lang),
+        ).place(x=20, y=20)
+
+        login_card = ctk.CTkFrame(self, fg_color=WHITE, corner_radius=12, border_width=1, border_color=BORDER)
         login_card.grid(row=0, column=0)
 
-        content = tk.Frame(login_card, bg="#ffffff", padx=50, pady=40)
-        content.pack()
+        content = ctk.CTkFrame(login_card, fg_color="transparent")
+        content.pack(padx=50, pady=40)
 
         # --- Titre et Logo ---
-        title_frame = tk.Frame(content, bg="#ffffff")
+        title_frame = ctk.CTkFrame(content, fg_color="transparent")
         title_frame.pack(pady=(0, 40))
-        
+
         try:
             logo_path = os.path.join("assets", "logo_boulangerie.png")
             if os.path.exists(logo_path):
-                self.logo_image = ImageTk.PhotoImage(Image.open(logo_path).resize((80, 80)))
-                tk.Label(title_frame, image=self.logo_image, bg="#ffffff").pack(side="right", padx=(0, 15))
+                self.logo_image = ctk.CTkImage(light_image=Image.open(logo_path), size=(80, 80))
+                ctk.CTkLabel(title_frame, image=self.logo_image, text="").pack(side="right", padx=(0, 15))
             else:
-                tk.Label(title_frame, text="🥐", font=("Arial", 40), bg="#ffffff").pack(side="right", padx=(0, 15))
+                ctk.CTkLabel(title_frame, text="🥐", font=ctk.CTkFont(size=40)).pack(side="right", padx=(0, 15))
         except Exception:
-            tk.Label(title_frame, text="🥐", font=("Arial", 40), bg="#ffffff").pack(side="right", padx=(0, 15))
+            ctk.CTkLabel(title_frame, text="🥐", font=ctk.CTkFont(size=40)).pack(side="right", padx=(0, 15))
 
-        tk.Label(title_frame, text=get_text("login_title"), font=("Cairo", 32, "bold"), bg="#ffffff", fg="#2c3e50").pack(side="right")
+        ctk.CTkLabel(title_frame, text=get_text("login_title"), font=font(32, "bold"), text_color=TEXT_PRIMARY).pack(side="right")
 
         # --- Champs de saisie ---
-        entry_font = ("Cairo", 16)
-        label_font = ("Cairo", 14)
-        
-        tk.Label(content, text=get_text("username_label"), font=label_font, bg="#ffffff", fg="#2c3e50").pack(anchor="e", pady=(10, 0))
-        self.entry_user = tk.Entry(content, font=entry_font, justify="right", width=25, relief="solid", bd=1, bg="#f8f9fa")
-        self.entry_user.pack(ipady=8)
+        entry_font = font(19)
+        label_font = font(17)
 
-        tk.Label(content, text=get_text("password_label"), font=label_font, bg="#ffffff", fg="#2c3e50").pack(anchor="e", pady=(10, 0))
-        self.entry_pass = tk.Entry(content, show="●", font=entry_font, justify="right", width=25, relief="solid", bd=1, bg="#f8f9fa")
-        self.entry_pass.pack(ipady=8)
-        
+        ctk.CTkLabel(content, text=get_text("username_label"), font=label_font, text_color=TEXT_PRIMARY).pack(anchor="e", pady=(10, 0))
+        self.entry_user = ctk.CTkEntry(content, font=entry_font, justify="right", width=280, height=44, corner_radius=8, border_color=BORDER, fg_color=WHITE, text_color=TEXT_PRIMARY)
+        self.entry_user.pack(ipady=14)
+
+        ctk.CTkLabel(content, text=get_text("password_label"), font=label_font, text_color=TEXT_PRIMARY).pack(anchor="e", pady=(10, 0))
+        self.entry_pass = ctk.CTkEntry(content, show="●", font=entry_font, justify="right", width=280, height=44, corner_radius=8, border_color=BORDER, fg_color=WHITE, text_color=TEXT_PRIMARY)
+        self.entry_pass.pack(ipady=14)
+
         self.entry_user.bind("<Return>", lambda event: self.entry_pass.focus_set())
         self.entry_pass.bind("<Return>", self.verifier_connexion)
 
         # --- Bouton de connexion ---
-        self.login_button = tk.Button(content, text=get_text("login_button"), font=("Cairo", 18, "bold"), 
-                                       bg="#27ae60", fg="white", 
-                                       activebackground="#2ecc71", activeforeground="white",
-                                       width=20, relief="flat", command=self.verifier_connexion)
-        self.login_button.pack(pady=(40, 20), ipady=8)
+        self.login_button = ctk.CTkButton(
+            content, text=get_text("login_button"), font=font(22, "bold"),
+            fg_color=SUCCESS, hover_color=ACCENT_DARK, text_color=WHITE,
+            width=280, height=48, corner_radius=8, command=self.verifier_connexion,
+        )
+        self.login_button.pack(pady=(40, 20), ipady=14)
 
     def verifier_connexion(self, event=None):
         utilisateur = self.entry_user.get()
@@ -77,12 +90,12 @@ class LoginFrame(tk.Frame):
             user_id, role, _ = result
 
             self.controller.user_id = user_id
-            self.controller.role = role 
+            self.controller.role = role
             self.controller.nom_utilisateur = utilisateur
-            
-            self.entry_user.delete(0, tk.END)
-            self.entry_pass.delete(0, tk.END)
-            
+
+            self.entry_user.delete(0, ctk.END)
+            self.entry_pass.delete(0, ctk.END)
+
             if role == "admin":
                 self.controller.show_frame("AdminFrame", check_notifications=True)
             else:

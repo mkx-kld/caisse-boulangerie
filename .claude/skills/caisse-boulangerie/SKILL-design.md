@@ -61,9 +61,32 @@ Boutons d'action :
 3. Les montants / totaux importants : sur un bandeau foncé (#4A3529) avec un
    grand chiffre en texte crème, pour une lecture immédiate.
 
+## Lisibilité tactile (écran de caisse)
+
+L'application est utilisée sur un écran tactile de caisse enregistreur. Toute
+police et tout bouton doivent rester lisibles/touchables sans effort.
+
+- Tailles de police minimales : texte courant 16-17px, boutons standards
+  18-19px, boutons d'action importants (valider, ajouter, confirmer) 22px+,
+  titres/bandeaux de total 28-32px. Ne jamais descendre sous 16px, même pour
+  du texte secondaire.
+- Boutons : hauteur tactile minimale de 44px (48px pour les actions
+  principales). Si un `CTkButton` n'a pas de `height=` explicite, en ajouter
+  un. Les zones de saisie (`CTkEntry`) doivent aussi avoir `height=40` ou
+  plus.
+- Treeview (ttk) : `rowheight` d'au moins 40-44px, police de contenu ≥16px,
+  police des en-têtes ≥18px.
+- Contraste : ne jamais mettre du texte blanc/crème directement sur fond
+  `ACCENT` (#C17A3F) — le contraste est insuffisant (~3.4:1). Utiliser
+  `ACCENT_DARK` (#A0642E, ~4.8:1) comme fond quand le bouton porte du texte
+  blanc, et réserver `ACCENT` au survol (`hover_color`) ou aux usages sans
+  texte blanc dessus (bordure, texte sur fond clair). Les couleurs `SUCCESS`
+  et `DANGER` restent inchangées telles quelles (imposées ci-dessus).
+
 ## Cohérence
 
 Avant de terminer une nouvelle page, vérifier : mêmes couleurs que la liste
 ci-dessus ? mêmes coins arrondis ? bouton valider vert et annuler rouge ?
-police Cairo ? Si un écran existant sert déjà de modèle (l'écran de vente),
-s'en inspirer pour rester identique.
+police Cairo ? tailles et hauteurs de bouton conformes à la section
+« Lisibilité tactile » ? Si un écran existant sert déjà de modèle (l'écran de
+vente), s'en inspirer pour rester identique.

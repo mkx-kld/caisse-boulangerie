@@ -2,18 +2,20 @@
 # Version 4.1 - Entièrement traduite via get_text
 
 import tkinter as tk
+import customtkinter as ctk
 from tkinter import ttk, messagebox, filedialog
 import os
-from PIL import Image, ImageTk, ImageOps
+from PIL import Image, ImageOps
 
 from database.db_manager import execute_query
 from ui.components.app_dialogs import GestionCategoriesWindow # sera déplacé dans product_dialogs
 from ui.components.input_popups import CalculatorPopup, KeyboardPopup
 from translations import get_text
+from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, font
 
-class ProduitsPanel(tk.Frame):
+class ProduitsPanel(ctk.CTkFrame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, fg_color=BG_PAGE, corner_radius=0)
         self.controller = controller
         self.photo_path = None
         self.selected_produit_id = None
@@ -26,50 +28,55 @@ class ProduitsPanel(tk.Frame):
         self.origine_reverse_map = {v: k for k, v in self.origine_display_map.items()}
         self.mode_gestion_map = {get_text("stock_mode_permanent"): "permanent", get_text("stock_mode_daily"): "quotidien"}
         self.mode_gestion_reverse_map = {v: k for k, v in self.mode_gestion_map.items()}
-        
+
         style = ttk.Style(self)
-        style.configure("TEntry", font=("Cairo", 14), padding=5)
-        style.configure("TCombobox", font=("Cairo", 14), padding=5)
-        self.option_add('*TCombobox*Listbox.font', ('Cairo', 14))
-        style.configure("Treeview", font=("Cairo", 14), rowheight=35)
-        style.configure("Treeview.Heading", font=("Cairo", 16, "bold"))
-        style.map('Treeview', background=[('selected', '#3498db')])
-        
+        style.configure("TEntry", font=("Cairo", 17), padding=5)
+        style.configure("TCombobox", font=("Cairo", 17), padding=5)
+        self.option_add('*TCombobox*Listbox.font', ('Cairo', 17))
+        style.configure("Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
+        style.configure("Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
+        style.map('Treeview', background=[('selected', ACCENT_DARK)], foreground=[('selected', WHITE)])
+        style.map('Treeview.Heading', background=[('active', ACCENT_DARK)])
+
         self.creer_widgets()
         self.charger_donnees_initiales()
 
     def creer_widgets(self):
-        tk.Label(self, text=get_text("products_panel_title"), font=("Cairo", 32, "bold"), bg="#eaf0f6", fg="#2c3e50").pack(pady=(20, 10))
-        
-        main_form_frame = tk.Frame(self, bg="#eaf0f6")
+        ctk.CTkLabel(self, text=get_text("products_panel_title"), font=font(32, "bold"), text_color=TEXT_PRIMARY).pack(pady=(20, 10))
+
+        main_form_frame = ctk.CTkFrame(self, fg_color="transparent")
         main_form_frame.pack(fill="x", padx=25, pady=10)
         main_form_frame.columnconfigure(0, weight=1)
-        
-        form_fields_frame = tk.LabelFrame(main_form_frame, text=f" {get_text('product_form_title')} ", font=("Cairo", 16, "bold"), bg="white", fg="#34495e", bd=2, relief="groove", padx=10, pady=10)
+
+        form_fields_frame = tk.LabelFrame(main_form_frame, text=f" {get_text('product_form_title')} ", font=("Cairo", 19, "bold"), bg=WHITE, fg=ACCENT_DARK, bd=1, relief="solid", labelanchor="ne", padx=10, pady=10)
         form_fields_frame.grid(row=0, column=0, sticky="nsew")
         form_fields_frame.columnconfigure(1, weight=1)
 
         self.creer_champs_formulaire(form_fields_frame)
-        
-        photo_frame = tk.Frame(main_form_frame, bg="white", bd=1, relief="solid")
+
+        photo_frame = ctk.CTkFrame(main_form_frame, fg_color=WHITE, corner_radius=12, border_width=1, border_color=BORDER)
         photo_frame.grid(row=0, column=1, sticky="ns", padx=(10, 0))
-        self.photo_label = tk.Label(photo_frame, text=get_text("no_photo"), font=("Cairo", 14), bg="#ecf0f1", width=20, height=10)
+        self.photo_label = tk.Label(photo_frame, text=get_text("no_photo"), font=("Cairo", 17), bg=BG_CARD, fg=TEXT_SECONDARY, width=20, height=10)
         self.photo_label.pack(padx=10, pady=10)
-        tk.Button(photo_frame, text=get_text("choose_photo"), font=("Cairo", 14, "bold"), command=self.choisir_photo).pack(padx=10, pady=(0, 10), fill="x")
+        ctk.CTkButton(
+            photo_frame, text=get_text("choose_photo"), font=font(17, "bold"), corner_radius=8, height=44,
+            fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER,
+            command=self.choisir_photo,
+        ).pack(padx=10, pady=(0, 10), fill="x")
 
-        button_frame = tk.Frame(self, bg="#eaf0f6")
+        button_frame = ctk.CTkFrame(self, fg_color="transparent")
         button_frame.pack(pady=20)
-        btn_config = {'font': ("Cairo", 14, "bold"), 'fg': 'white', 'relief': 'flat', 'width': 15, 'pady': 8}
-        tk.Button(button_frame, text=get_text("clear_fields_button"), bg="#95a5a6", **btn_config, command=self.vider_champs).pack(side="right", padx=10)
-        tk.Button(button_frame, text=get_text("delete_selected_button"), bg="#c0392b", **btn_config, command=self.supprimer_produit).pack(side="right", padx=10)
-        tk.Button(button_frame, text=get_text("edit_selected_button"), bg="#3498db", **btn_config, command=self.modifier_produit).pack(side="right", padx=10)
-        tk.Button(button_frame, text=get_text("add_product_button"), bg="#27ae60", **btn_config, command=self.ajouter_produit).pack(side="right", padx=10)
+        btn_config = {'font': font(17, "bold"), 'text_color': WHITE, 'corner_radius': 8, 'width': 150, 'height': 48}
+        ctk.CTkButton(button_frame, text=get_text("clear_fields_button"), fg_color=TEXT_SECONDARY, hover_color=ACCENT_DARK, **btn_config, command=self.vider_champs).pack(side="right", padx=10, ipady=12)
+        ctk.CTkButton(button_frame, text=get_text("delete_selected_button"), fg_color=DANGER, hover_color=ACCENT_DARK, **btn_config, command=self.supprimer_produit).pack(side="right", padx=10, ipady=12)
+        ctk.CTkButton(button_frame, text=get_text("edit_selected_button"), fg_color=ACCENT_DARK, hover_color=ACCENT, **btn_config, command=self.modifier_produit).pack(side="right", padx=10, ipady=12)
+        ctk.CTkButton(button_frame, text=get_text("add_product_button"), fg_color=SUCCESS, hover_color=ACCENT_DARK, **btn_config, command=self.ajouter_produit).pack(side="right", padx=10, ipady=12)
 
-        tree_container = tk.LabelFrame(self, text=f" {get_text('product_list_title_admin')} ", font=("Cairo", 16, "bold"), bg="white", fg="#34495e", bd=2, relief="groove")
+        tree_container = tk.LabelFrame(self, text=f" {get_text('product_list_title_admin')} ", font=("Cairo", 19, "bold"), bg=WHITE, fg=ACCENT_DARK, bd=1, relief="solid", labelanchor="ne")
         tree_container.pack(padx=25, pady=(0, 20), fill="both", expand=True)
         tree_container.rowconfigure(0, weight=1)
         tree_container.columnconfigure(0, weight=1)
-        
+
         self.tree = ttk.Treeview(tree_container, columns=("composition", "stock", "prix_vente", "nom"), show="headings")
         self.tree.heading("nom", text=get_text("col_name"), anchor="e"); self.tree.column("nom", anchor="e", width=400)
         self.tree.heading("prix_vente", text=get_text("col_selling_price"), anchor="center"); self.tree.column("prix_vente", anchor="center", width=150)
@@ -82,7 +89,7 @@ class ProduitsPanel(tk.Frame):
         self.tree.bind("<<TreeviewSelect>>", self.on_item_select)
 
     def creer_champs_formulaire(self, parent):
-        font_label = ("Cairo", 14); font_entry = ("Cairo", 12)
+        font_label = ("Cairo", 17); font_entry = ("Cairo", 16)
         parent.columnconfigure(1, weight=1)
 
         self.nom_var = tk.StringVar(); self.prix_vente_var = tk.StringVar(); self.prix_achat_var = tk.StringVar()
@@ -90,53 +97,53 @@ class ProduitsPanel(tk.Frame):
         self.mode_gestion_var = tk.StringVar(); self.ingredient_var = tk.StringVar(); self.qte_ingredient_var = tk.StringVar()
 
         row = 0
-        tk.Label(parent, text=get_text("product_name"), font=font_label, bg="white").grid(row=row, column=3, padx=5, pady=5, sticky="e")
+        tk.Label(parent, text=get_text("product_name"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=row, column=3, padx=5, pady=5, sticky="e")
         ttk.Entry(parent, textvariable=self.nom_var, font=font_entry, justify="right").grid(row=row, column=1, columnspan=2, sticky="ew", padx=5)
-        tk.Button(parent, text="✏️", font=font_entry, command=lambda: self.open_popup(KeyboardPopup, self.nom_var)).grid(row=row, column=0, padx=(5,0))
+        ctk.CTkButton(parent, text="✏️", font=font(16), width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_popup(KeyboardPopup, self.nom_var)).grid(row=row, column=0, padx=(5, 0))
         row += 1
 
-        tk.Label(parent, text=get_text("selling_price"), font=font_label, bg="white").grid(row=row, column=3, padx=5, pady=5, sticky="e")
+        tk.Label(parent, text=get_text("selling_price"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=row, column=3, padx=5, pady=5, sticky="e")
         ttk.Entry(parent, textvariable=self.prix_vente_var, font=font_entry, justify="right").grid(row=row, column=1, columnspan=2, sticky="ew", padx=5)
-        tk.Button(parent, text="✏️", font=font_entry, command=lambda: self.open_popup(CalculatorPopup, self.prix_vente_var)).grid(row=row, column=0, padx=(5,0))
+        ctk.CTkButton(parent, text="✏️", font=font(16), width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_popup(CalculatorPopup, self.prix_vente_var)).grid(row=row, column=0, padx=(5, 0))
         row += 1
-        
-        recette_frame = tk.LabelFrame(parent, text=f" {get_text('product_composition_title')} ", font=("Cairo", 14, "bold"), bg="white", padx=10, pady=10)
+
+        recette_frame = tk.LabelFrame(parent, text=f" {get_text('product_composition_title')} ", font=("Cairo", 17, "bold"), bg=WHITE, fg=ACCENT_DARK, bd=1, relief="solid", labelanchor="ne", padx=10, pady=10)
         recette_frame.grid(row=row, column=0, columnspan=4, sticky="ew", padx=5, pady=10)
         recette_frame.columnconfigure(1, weight=1)
-        tk.Label(recette_frame, text=get_text("composed_of"), font=font_label, bg="white").grid(row=0, column=2, padx=5, pady=5, sticky="e")
+        tk.Label(recette_frame, text=get_text("composed_of"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=0, column=2, padx=5, pady=5, sticky="e")
         self.ingredient_combo = ttk.Combobox(recette_frame, textvariable=self.ingredient_var, font=font_entry, justify="right", state="readonly")
         self.ingredient_combo.grid(row=0, column=1, sticky="ew")
-        tk.Label(recette_frame, text=get_text("quantity_used"), font=font_label, bg="white").grid(row=1, column=2, padx=5, pady=5, sticky="e")
+        tk.Label(recette_frame, text=get_text("quantity_used"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=1, column=2, padx=5, pady=5, sticky="e")
         qte_entry = ttk.Entry(recette_frame, textvariable=self.qte_ingredient_var, font=font_entry, justify="right")
         qte_entry.grid(row=1, column=1, sticky="ew")
-        tk.Button(recette_frame, text="✏️", font=font_entry, command=lambda: self.open_popup(CalculatorPopup, self.qte_ingredient_var)).grid(row=1, column=0, padx=(5,0))
+        ctk.CTkButton(recette_frame, text="✏️", font=font(16), width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_popup(CalculatorPopup, self.qte_ingredient_var)).grid(row=1, column=0, padx=(5, 0))
         row += 1
 
-        tk.Label(parent, text=get_text("product_origin"), font=font_label, bg="white").grid(row=row, column=3, padx=5, pady=5, sticky="e")
+        tk.Label(parent, text=get_text("product_origin"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=row, column=3, padx=5, pady=5, sticky="e")
         self.origine_combo = ttk.Combobox(parent, textvariable=self.origine_var, font=font_entry, justify="right", state="readonly", values=list(self.origine_display_map.keys()))
         self.origine_combo.grid(row=row, column=1, columnspan=2, padx=5, pady=5, sticky="ew")
         row += 1
 
-        tk.Label(parent, text=get_text("purchase_price"), font=font_label, bg="white").grid(row=row, column=3, padx=5, pady=5, sticky="e")
+        tk.Label(parent, text=get_text("purchase_price"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=row, column=3, padx=5, pady=5, sticky="e")
         ttk.Entry(parent, textvariable=self.prix_achat_var, font=font_entry, justify="right").grid(row=row, column=1, columnspan=2, padx=5, pady=5, sticky="ew")
-        tk.Button(parent, text="✏️", font=font_entry, command=lambda: self.open_popup(CalculatorPopup, self.prix_achat_var)).grid(row=row, column=0, padx=(5,0))
+        ctk.CTkButton(parent, text="✏️", font=font(16), width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_popup(CalculatorPopup, self.prix_achat_var)).grid(row=row, column=0, padx=(5, 0))
         row += 1
 
-        tk.Label(parent, text=get_text("product_category"), font=font_label, bg="white").grid(row=row, column=3, padx=5, pady=5, sticky="e")
-        cat_frame = tk.Frame(parent, bg="white")
+        tk.Label(parent, text=get_text("product_category"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=row, column=3, padx=5, pady=5, sticky="e")
+        cat_frame = ctk.CTkFrame(parent, fg_color="transparent")
         cat_frame.grid(row=row, column=1, columnspan=2, padx=5, pady=5, sticky="ew")
         cat_frame.columnconfigure(1, weight=1)
-        tk.Button(cat_frame, text="⚙️", font=("Arial", 14), command=self.ouvrir_gestion_categories, relief="flat", bg="#95a5a6", fg="white").grid(row=0, column=0, padx=(0, 10))
+        ctk.CTkButton(cat_frame, text="⚙️", font=ctk.CTkFont(size=17), width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=self.ouvrir_gestion_categories).grid(row=0, column=0, padx=(0, 10))
         self.categorie_combo = ttk.Combobox(cat_frame, textvariable=self.categorie_var, font=font_entry, justify="right", state="readonly")
         self.categorie_combo.grid(row=0, column=1, sticky="ew")
         row += 1
 
-        tk.Label(parent, text=get_text("product_type"), font=font_label, bg="white").grid(row=row, column=3, padx=5, pady=5, sticky="e")
+        tk.Label(parent, text=get_text("product_type"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=row, column=3, padx=5, pady=5, sticky="e")
         self.type_combo = ttk.Combobox(parent, textvariable=self.type_var, font=font_entry, justify="right", state="readonly", values=list(self.type_display_map.keys()))
         self.type_combo.grid(row=row, column=1, columnspan=2, padx=5, pady=5, sticky="ew")
         row += 1
 
-        tk.Label(parent, text=get_text("stock_management_mode"), font=font_label, bg="white").grid(row=row, column=3, padx=5, pady=5, sticky="e")
+        tk.Label(parent, text=get_text("stock_management_mode"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=row, column=3, padx=5, pady=5, sticky="e")
         self.mode_gestion_combo = ttk.Combobox(parent, textvariable=self.mode_gestion_var, font=font_entry, justify="right", state="readonly", values=list(self.mode_gestion_map.keys()))
         self.mode_gestion_combo.grid(row=row, column=1, columnspan=2, padx=5, pady=5, sticky="ew")
 
@@ -165,30 +172,30 @@ class ProduitsPanel(tk.Frame):
         for prod_id, nom, prix, stock, ing_nom, ing_qte in rows:
             composition_text = f"{ing_qte} x {ing_nom}" if ing_nom else "—"
             self.tree.insert("", "end", iid=prod_id, values=(composition_text, stock, int(prix or 0), nom))
-    
+
     def on_item_select(self, event=None):
         selection = self.tree.selection()
         if not selection: return
         self.selected_produit_id = selection[0]
-        
+
         prod_query = "SELECT * FROM produits WHERE id=?"
         p = execute_query(prod_query, (self.selected_produit_id,), fetch='one')
         if not p: return
 
         self.vider_champs(keep_selection=True)
-        
+
         self.nom_var.set(p[1])
         self.prix_achat_var.set(p[2] or "")
         self.prix_vente_var.set(p[3] or "")
-        
+
         cat_name = execute_query("SELECT nom FROM categories WHERE id=?", (p[5],), fetch='one')
         if cat_name: self.categorie_var.set(cat_name[0])
-        
+
         self.type_var.set(self.type_reverse_map.get(p[6], ""))
         self.origine_var.set(self.origine_reverse_map.get(p[7], ""))
         self.photo_path = p[8]
         self.mode_gestion_var.set(self.mode_gestion_reverse_map.get(p[10], ""))
-        
+
         # Charger la recette
         comp_query = "SELECT ingredient_id, quantite_ingredient FROM produit_composition WHERE produit_final_id = ?"
         comp_res = execute_query(comp_query, (self.selected_produit_id,), fetch='one')
@@ -198,9 +205,9 @@ class ProduitsPanel(tk.Frame):
             self.ingredient_var.set(ing_name)
             self.qte_ingredient_var.set(ing_qte)
         else:
-            self.ingredient_var.set("(لا يوجد)")
+            self.ingredient_var.set(get_text("no_ingredient"))
             self.qte_ingredient_var.set("")
-        
+
         self.afficher_photo()
 
     def _get_form_data(self):
@@ -208,19 +215,19 @@ class ProduitsPanel(tk.Frame):
         data['nom'] = self.nom_var.get().strip()
         data['prix_vente'] = self.prix_vente_var.get().strip() or '0'
         data['prix_achat'] = self.prix_achat_var.get().strip() or '0'
-        
+
         cat_name = self.categorie_var.get()
         cat_res = execute_query("SELECT id FROM categories WHERE nom=?", (cat_name,), fetch='one')
         data['categorie_id'] = cat_res[0] if cat_res else None
-        
+
         data['type_db'] = self.type_display_map.get(self.type_var.get())
         data['origine_db'] = self.origine_display_map.get(self.origine_var.get())
         data['mode_gestion_db'] = self.mode_gestion_map.get(self.mode_gestion_var.get())
-        
+
         # Données de la recette
         data['ingredient_name'] = self.ingredient_var.get()
         data['qte_ingredient'] = self.qte_ingredient_var.get().strip()
-        
+
         return data
 
     def _save_product(self, query, params):
@@ -267,12 +274,12 @@ class ProduitsPanel(tk.Frame):
         if not keep_selection:
             self.selected_produit_id = None
             if self.tree.selection(): self.tree.selection_remove(self.tree.selection()[0])
-        
+
         self.photo_path = None
         self.nom_var.set(""); self.prix_vente_var.set(""); self.prix_achat_var.set("")
         self.categorie_var.set(""); self.type_var.set(""); self.origine_var.set("")
-        self.mode_gestion_var.set(""); self.ingredient_var.set("(لا يوجد)"); self.qte_ingredient_var.set("")
-        
+        self.mode_gestion_var.set(""); self.ingredient_var.set(get_text("no_ingredient")); self.qte_ingredient_var.set("")
+
         self.vider_apercu_photo()
 
     # --- Fonctions utilitaires (inchangées) ---
@@ -295,14 +302,14 @@ class ProduitsPanel(tk.Frame):
         if self.photo_path and os.path.exists(self.photo_path):
             try:
                 img = Image.open(self.photo_path); img = ImageOps.exif_transpose(img); img.thumbnail((200, 200))
-                photo = ImageTk.PhotoImage(img)
+                photo = ctk.CTkImage(light_image=img, size=img.size)
                 self.photo_label.config(image=photo, text=""); self.photo_label.image = photo
             except Exception: self.vider_apercu_photo()
         else: self.vider_apercu_photo()
 
     def vider_apercu_photo(self):
-        self.photo_label.config(image="", text="لا توجد صورة"); self.photo_label.image = None
-    
+        self.photo_label.config(image="", text=get_text("no_photo")); self.photo_label.image = None
+
     def ouvrir_gestion_categories(self):
         GestionCategoriesWindow(self)
 

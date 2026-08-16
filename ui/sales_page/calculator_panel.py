@@ -1,19 +1,21 @@
 # Fichier: ui/sales_page/calculator_panel.py
 # Rôle: Affiche la calculatrice pour la quantité, le total, et les boutons de validation/annulation de vente.
 
-import tkinter as tk
-from tkinter import ttk, messagebox
+import customtkinter as ctk
+from tkinter import messagebox
 from translations import get_text
 from utils import format_currency
+from ..theme import WHITE, ACCENT, ACCENT_DARK, TOTAL_BANNER, CREAM_TEXT, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, font
 
-class CalculatorPanel(tk.Frame):
+
+class CalculatorPanel(ctk.CTkFrame):
     def __init__(self, parent, on_add_item_callback, on_confirm_sale_callback, on_cancel_cart_callback):
-        super().__init__(parent, bg="#ffffff", width=420, bd=1, relief="solid")
-        
+        super().__init__(parent, fg_color=WHITE, corner_radius=12, border_width=1, border_color=BORDER, width=420)
+
         self.on_add_item = on_add_item_callback
         self.on_confirm_sale = on_confirm_sale_callback
         self.on_cancel_cart = on_cancel_cart_callback
-        
+
         self.produit_selectionne = None
         self.nouvelle_saisie_calc = True
 
@@ -26,47 +28,71 @@ class CalculatorPanel(tk.Frame):
 
     def _create_widgets(self):
         # --- Zone du Total ---
-        total_frame = tk.Frame(self, bg="#2c3e50")
+        total_frame = ctk.CTkFrame(self, fg_color=TOTAL_BANNER, corner_radius=12)
         total_frame.grid(row=0, column=0, sticky="ew", padx=10, pady=10)
-        
-        self.total_var = tk.StringVar(value=format_currency(0))
-        tk.Label(total_frame, text=get_text("total_label"), font=("Cairo", 26, "bold"), fg="white", bg="#2c3e50").pack(side="right", padx=15, pady=10)
-        tk.Label(total_frame, textvariable=self.total_var, font=("Cairo", 26, "bold"), fg="white", bg="#2c3e50").pack(side="left", padx=15, pady=10)
+
+        self.total_var = ctk.StringVar(value=format_currency(0))
+        ctk.CTkLabel(total_frame, text=get_text("total_label"), font=font(30, "bold"), text_color=CREAM_TEXT).pack(side="right", padx=15, pady=10)
+        ctk.CTkLabel(total_frame, textvariable=self.total_var, font=font(30, "bold"), text_color=CREAM_TEXT).pack(side="left", padx=15, pady=10)
 
         # --- Label du produit sélectionné ---
-        self.label_produit_selectionne = tk.Label(self, text=get_text("select_product_prompt"), font=("Cairo", 16, "italic"), bg="white", fg="#7f8c8d")
+        self.label_produit_selectionne = ctk.CTkLabel(self, text=get_text("select_product_prompt"), font=font(19, slant="italic"), text_color=TEXT_SECONDARY)
         self.label_produit_selectionne.grid(row=1, column=0, pady=(10, 0))
 
         # --- Calculatrice ---
-        calc_frame = tk.Frame(self, bg="#ffffff")
+        calc_frame = ctk.CTkFrame(self, fg_color="transparent")
         calc_frame.grid(row=2, column=0, pady=5, padx=10, sticky="nsew")
         calc_frame.columnconfigure((0, 1, 2), weight=1)
-        
-        self.entry_calc = tk.Entry(calc_frame, font=("Cairo", 28, "bold"), justify="center", relief="solid", bd=1)
-        self.entry_calc.grid(row=0, column=0, columnspan=3, pady=10, ipady=10, sticky="ew")
-        
+        calc_frame.rowconfigure((1, 2, 3, 4), weight=1)
+
+        self.entry_calc = ctk.CTkEntry(calc_frame, font=font(32, "bold"), justify="center", corner_radius=8, border_color=BORDER, fg_color=WHITE, text_color=TEXT_PRIMARY)
+        self.entry_calc.grid(row=0, column=0, columnspan=3, pady=10, ipady=16, sticky="ew")
+
         boutons_calc = [("3", 1, 0), ("2", 1, 1), ("1", 1, 2), ("6", 2, 0), ("5", 2, 1), ("4", 2, 2), ("9", 3, 0), ("8", 3, 1), ("7", 3, 2), ("←", 4, 0), ("0", 4, 1), ("C", 4, 2)]
-        btn_calc_font = ("Cairo", 20, "bold")
+        btn_calc_font = font(24, "bold")
         for text, r, c in boutons_calc:
-            btn = tk.Button(calc_frame, text=text, font=btn_calc_font, relief="raised", bd=1, bg="#ecf0f1", command=lambda t=text: self._handle_calc_press(t))
-            btn.grid(row=r, column=c, padx=3, pady=3, sticky="nsew", ipady=15)
-            
-        tk.Button(calc_frame, text=get_text("add_quantity_button"), font=("Cairo", 18, "bold"), bg="#3498db", fg="white", command=self._validate_quantity).grid(row=5, column=0, columnspan=3, pady=(10, 5), sticky="ew", ipady=10)
-        
+            btn = ctk.CTkButton(
+                calc_frame, text=text, font=btn_calc_font, corner_radius=8,
+                fg_color=WHITE, text_color=TEXT_PRIMARY, hover_color=BORDER,
+                border_width=1, border_color=BORDER, command=lambda t=text: self._handle_calc_press(t),
+            )
+            btn.grid(row=r, column=c, padx=3, pady=3, sticky="nsew", ipady=20)
+
+        ctk.CTkButton(
+            calc_frame, text=get_text("add_quantity_button"), font=font(22, "bold"), corner_radius=8,
+            fg_color=ACCENT_DARK, hover_color=ACCENT, text_color=WHITE, command=self._validate_quantity,
+        ).grid(row=5, column=0, columnspan=3, pady=(10, 5), sticky="ew", ipady=16)
+
         # --- Boutons d'action principaux ---
-        btn_action_frame = tk.Frame(self, bg="#ffffff")
+        # "Enregistrer la vente" (action principale, grand) et "Annuler le
+        # panier" (destructif, rare) sont volontairement très espacés et de
+        # tailles différentes : sur écran tactile, un doigt qui glisse après
+        # avoir validé ne doit jamais atterrir sur le bouton d'annulation.
+        btn_action_frame = ctk.CTkFrame(self, fg_color="transparent")
         btn_action_frame.grid(row=3, column=0, pady=15, padx=10, sticky="s")
-        btn_action_config = {'font': ("Cairo", 18, "bold"), 'fg': 'white', 'relief': 'raised', 'bd': 2, 'pady': 12}
-        
-        tk.Button(btn_action_frame, text=get_text("confirm_sale_button"), bg="#27ae60", **btn_action_config, command=self.on_confirm_sale).pack(fill="x", expand=True, pady=3)
-        tk.Button(btn_action_frame, text=get_text("cancel_cart_button"), bg="#c0392b", **btn_action_config, command=self.on_cancel_cart).pack(fill="x", expand=True, pady=3)
+
+        ctk.CTkButton(
+            btn_action_frame, text=get_text("confirm_sale_button"), font=font(22, "bold"),
+            text_color=WHITE, corner_radius=8, fg_color=SUCCESS, hover_color=TOTAL_BANNER,
+            command=self.on_confirm_sale,
+        ).pack(fill="x", ipady=12)
+
+        # Grand vide (≈36px) entre les deux boutons : évite tout appui
+        # accidentel sur "Annuler" juste après avoir validé une vente.
+        ctk.CTkFrame(btn_action_frame, fg_color="transparent", height=36).pack()
+
+        ctk.CTkButton(
+            btn_action_frame, text=get_text("cancel_cart_button"), font=font(16, "bold"),
+            text_color=WHITE, corner_radius=8, fg_color=DANGER, hover_color=TOTAL_BANNER,
+            width=150, height=44, command=self.on_cancel_cart,
+        ).pack()
 
     def set_selected_product(self, produit):
         """Méthode publique pour mettre à jour le produit sélectionné depuis l'extérieur."""
         self.produit_selectionne = produit
-        self.label_produit_selectionne.config(text=f"{produit['nom']} - {format_currency(produit['prix'])}", font=("Cairo", 18, "bold"), fg="#3498db")
+        self.label_produit_selectionne.configure(text=f"{produit['nom']} - {format_currency(produit['prix'])}", font=font(22, "bold"), text_color=ACCENT)
         self.entry_calc.focus_set()
-        self.entry_calc.delete(0, tk.END)
+        self.entry_calc.delete(0, ctk.END)
         self.entry_calc.insert(0, "1")
         self.nouvelle_saisie_calc = True
 
@@ -83,26 +109,26 @@ class CalculatorPanel(tk.Frame):
         if not qte_str.isdigit() or int(qte_str) <= 0:
             messagebox.showwarning(get_text("warning"), get_text("invalid_quantity_warning"), parent=self)
             return
-        
+
         # Notifie le parent via le callback
         self.on_add_item(self.produit_selectionne, int(qte_str))
-        
+
         # Réinitialise l'état
-        self.entry_calc.delete(0, tk.END)
+        self.entry_calc.delete(0, ctk.END)
         self.produit_selectionne = None
         self.nouvelle_saisie_calc = True
-        self.label_produit_selectionne.config(text=get_text("select_product_prompt"), font=("Cairo", 16, "italic"), fg="#7f8c8d")
+        self.label_produit_selectionne.configure(text=get_text("select_product_prompt"), font=font(19, slant="italic"), text_color=TEXT_SECONDARY)
 
     def _handle_calc_press(self, touche):
         """Gère les appuis sur les touches de la calculatrice."""
         if self.nouvelle_saisie_calc and touche not in ["C", "←"]:
-            self.entry_calc.delete(0, tk.END)
+            self.entry_calc.delete(0, ctk.END)
             self.nouvelle_saisie_calc = False
-            
+
         current_text = self.entry_calc.get()
         if touche == "C":
-            self.entry_calc.delete(0, tk.END)
+            self.entry_calc.delete(0, ctk.END)
         elif touche == "←":
-            self.entry_calc.delete(len(current_text) - 1, tk.END)
+            self.entry_calc.delete(len(current_text) - 1, ctk.END)
         else:
-            self.entry_calc.insert(tk.END, touche)
+            self.entry_calc.insert(ctk.END, touche)

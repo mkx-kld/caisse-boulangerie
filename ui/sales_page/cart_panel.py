@@ -1,15 +1,17 @@
 # Fichier: ui/sales_page/cart_panel.py
 # Rôle: Affiche le panier, permet de supprimer des articles. Affiche l'historique des ventes du jour.
 
-import tkinter as tk
+import customtkinter as ctk
 from tkinter import ttk, messagebox
 from services.sales_service import SalesService
 from utils import format_currency
 from translations import get_text
+from ..theme import WHITE, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, CREAM_TEXT, font
 
-class CartPanel(tk.Frame):
+
+class CartPanel(ctk.CTkFrame):
     def __init__(self, parent, controller, on_cart_update_callback):
-        super().__init__(parent, bg="#ffffff", bd=1, relief="solid", width=450)
+        super().__init__(parent, fg_color=WHITE, corner_radius=12, border_width=1, border_color=BORDER, width=450)
         self.controller = controller
         self.on_cart_update = on_cart_update_callback
         self.sales_service = SalesService()
@@ -24,29 +26,40 @@ class CartPanel(tk.Frame):
         self._toggle_view_to_cart()
 
     def _create_widgets(self):
-        self.label_titre_milieu = tk.Label(self, text="", font=("Cairo", 24, "bold"), bg="white", fg="#2c3e50")
+        self.label_titre_milieu = ctk.CTkLabel(self, text="", font=font(28, "bold"), text_color=TEXT_PRIMARY)
         self.label_titre_milieu.grid(row=0, column=0, pady=10)
 
-        tree_container = tk.Frame(self, bg="white")
-        tree_container.grid(row=1, column=0, sticky="nsew")
+        tree_container = ctk.CTkFrame(self, fg_color="transparent")
+        tree_container.grid(row=1, column=0, sticky="nsew", padx=10)
         tree_container.rowconfigure(0, weight=1)
         tree_container.columnconfigure(0, weight=1)
 
         style = ttk.Style(self)
-        style.configure("Panier.Treeview", font=("Cairo", 14), rowheight=35)
-        style.configure("Panier.Treeview.Heading", font=("Cairo", 16, "bold"))
-        
+        style.configure(
+            "Panier.Treeview", font=("Cairo", 17), rowheight=44,
+            background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0,
+        )
+        style.map("Panier.Treeview", background=[("selected", ACCENT_DARK)], foreground=[("selected", CREAM_TEXT)])
+        style.configure(
+            "Panier.Treeview.Heading", font=("Cairo", 19, "bold"),
+            background=ACCENT_DARK, foreground=TEXT_PRIMARY, borderwidth=0,
+        )
+        style.map("Panier.Treeview.Heading", background=[("active", ACCENT_DARK)], foreground=[("active", TEXT_PRIMARY)])
+
         # --- Treeview pour le Panier ---
+        # Ordre de gauche à droite : Total, Prix, Quantité, Produit — pour
+        # une interface arabe (droite à gauche), Produit est ainsi le
+        # premier lu, tout à droite. Largeurs calées sur les titres complets
+        # (avec minwidth) pour qu'aucun en-tête ne soit tronqué.
         self.panier_tree = ttk.Treeview(tree_container, columns=("total", "prix", "qte", "nom"), show="headings", style="Panier.Treeview")
-        # ... (les headings et columns du panier_tree)
-        self.panier_tree.heading("nom", text=get_text("product_col"), anchor="e")
-        self.panier_tree.column("nom", width=160, anchor="e")
-        self.panier_tree.heading("qte", text=get_text("quantity_col"), anchor="center")
-        self.panier_tree.column("qte", width=60, anchor="center")
-        self.panier_tree.heading("prix", text=get_text("price_col"), anchor="e")
-        self.panier_tree.column("prix", width=80, anchor="e")
         self.panier_tree.heading("total", text=get_text("total_col"), anchor="e")
-        self.panier_tree.column("total", width=100, anchor="e")
+        self.panier_tree.column("total", width=95, minwidth=95, anchor="e", stretch=False)
+        self.panier_tree.heading("prix", text=get_text("price_col"), anchor="e")
+        self.panier_tree.column("prix", width=85, minwidth=85, anchor="e", stretch=False)
+        self.panier_tree.heading("qte", text=get_text("quantity_col"), anchor="center")
+        self.panier_tree.column("qte", width=100, minwidth=100, anchor="center", stretch=False)
+        self.panier_tree.heading("nom", text=get_text("product_col"), anchor="e")
+        self.panier_tree.column("nom", width=140, minwidth=120, anchor="e", stretch=True)
 
 
         # --- Treeview pour l'Historique ---
@@ -61,14 +74,14 @@ class CartPanel(tk.Frame):
 
 
         # --- Boutons ---
-        self.panier_btn_frame = tk.Frame(self, bg="white")
+        self.panier_btn_frame = ctk.CTkFrame(self, fg_color="transparent")
         self.panier_btn_frame.grid(row=2, column=0, pady=10)
-        
-        btn_panier_config = {'font': ("Cairo", 14, "bold"), 'pady': 8}
-        self.btn_suppr_article = tk.Button(self.panier_btn_frame, text=get_text("delete_product_button"), bg="#e74c3c", fg="white", command=self._delete_cart_item, **btn_panier_config)
-        self.btn_historique = tk.Button(self.panier_btn_frame, text=get_text("daily_log_button"), bg="#34495e", fg="white", command=self._toggle_view_to_history, **btn_panier_config)
-        self.btn_retour_panier = tk.Button(self.panier_btn_frame, text=get_text("return_to_cart_button"), bg="#34495e", fg="white", command=self._toggle_view_to_cart, **btn_panier_config)
-        self.btn_suppr_vente = tk.Button(self.panier_btn_frame, text=get_text("delete_sale_button"), bg="#c0392b", fg="white", command=self._delete_sale_from_history, **btn_panier_config)
+
+        btn_panier_config = {'font': font(17, "bold"), 'corner_radius': 8, 'height': 48}
+        self.btn_suppr_article = ctk.CTkButton(self.panier_btn_frame, text=get_text("delete_product_button"), fg_color=DANGER, hover_color=ACCENT_DARK, text_color=WHITE, command=self._delete_cart_item, **btn_panier_config)
+        self.btn_historique = ctk.CTkButton(self.panier_btn_frame, text=get_text("daily_log_button"), fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=self._toggle_view_to_history, **btn_panier_config)
+        self.btn_retour_panier = ctk.CTkButton(self.panier_btn_frame, text=get_text("return_to_cart_button"), fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=self._toggle_view_to_cart, **btn_panier_config)
+        self.btn_suppr_vente = ctk.CTkButton(self.panier_btn_frame, text=get_text("delete_sale_button"), fg_color=DANGER, hover_color=ACCENT_DARK, text_color=WHITE, command=self._delete_sale_from_history, **btn_panier_config)
 
     # --- Méthodes Publiques ---
     def add_item_to_cart(self, item):
@@ -111,7 +124,7 @@ class CartPanel(tk.Frame):
         historique = self.sales_service.get_daily_sales_history()
         for vente in historique:
             self.historique_tree.insert("", "end", iid=vente['id'], values=(vente['details'], format_currency(vente['total']), vente['heure']))
-            
+
     def _delete_sale_from_history(self):
         selected_item = self.historique_tree.selection()
         if not selected_item:
@@ -119,14 +132,14 @@ class CartPanel(tk.Frame):
             return
         if not messagebox.askyesno(get_text("confirm_delete_title"), get_text("confirm_delete_sale_message"), parent=self):
             return
-        
+
         vente_id = selected_item[0]
         self.sales_service.delete_sale_from_history(vente_id)
         self._load_history()
 
     def _toggle_view_to_history(self):
         self.mode_affichage_milieu = 'historique'
-        self.label_titre_milieu.config(text=get_text("daily_history_title"))
+        self.label_titre_milieu.configure(text=get_text("daily_history_title"))
         self.panier_tree.grid_remove()
         self.historique_tree.grid(row=0, column=0, sticky="nsew")
         self.btn_suppr_article.pack_forget()
@@ -138,7 +151,7 @@ class CartPanel(tk.Frame):
 
     def _toggle_view_to_cart(self):
         self.mode_affichage_milieu = 'panier'
-        self.label_titre_milieu.config(text=get_text("current_cart_title"))
+        self.label_titre_milieu.configure(text=get_text("current_cart_title"))
         self.historique_tree.grid_remove()
         self.panier_tree.grid(row=0, column=0, sticky="nsew")
         self.btn_retour_panier.pack_forget()
