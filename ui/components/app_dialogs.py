@@ -8,7 +8,7 @@ from datetime import datetime
 import os
 from PIL import Image, ImageOps
 
-from translations import get_text
+from translations import get_text, get_display_name
 
 # Imports depuis nos nouveaux modules
 from .base_toplevel import DynamicToplevel
@@ -246,6 +246,22 @@ class GestionCategoriesWindow(DynamicToplevel):
         ).grid(row=0, column=1, padx=(5, 0))
         # --- FIN DE LA MODIFICATION ---
 
+        ctk.CTkLabel(form_frame, text=get_text("category_name_ar_label"), font=font(19), text_color=TEXT_PRIMARY).pack(anchor="e", pady=(8, 0))
+
+        entry_ar_frame = ctk.CTkFrame(form_frame, fg_color="transparent")
+        entry_ar_frame.pack(fill="x", pady=5)
+        entry_ar_frame.columnconfigure(0, weight=1)
+
+        self.entry_ar_var = ctk.StringVar()
+        self.entry_categorie_ar = ctk.CTkEntry(entry_ar_frame, textvariable=self.entry_ar_var, font=font(19), height=40, justify="right", corner_radius=8, border_color=BORDER, fg_color=WHITE, text_color=TEXT_PRIMARY)
+        self.entry_categorie_ar.grid(row=0, column=0, sticky="ew")
+
+        ctk.CTkButton(
+            entry_ar_frame, text="✏️", font=font(17), width=36, height=44, corner_radius=8,
+            fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER,
+            command=self.open_keyboard_ar,
+        ).grid(row=0, column=1, padx=(5, 0))
+
         button_container = ctk.CTkFrame(form_frame, fg_color="transparent")
         button_container.pack(pady=10)
 
@@ -266,45 +282,59 @@ class GestionCategoriesWindow(DynamicToplevel):
         if new_value is not None:
             self.entry_var.set(new_value)
 
+    def open_keyboard_ar(self):
+        """Ouvre le clavier virtuel pour le nom arabe de la catégorie."""
+        new_value = KeyboardPopup(self, initial_value=self.entry_ar_var.get()).show()
+        if new_value is not None:
+            self.entry_ar_var.set(new_value)
+
     def charger_categories(self):
         self.listbox.delete(0, tk.END)
-        categories = execute_query("SELECT nom FROM categories ORDER BY nom ASC", fetch='all')
-        if categories:
-            for cat in categories: self.listbox.insert(tk.END, cat[0])
+        # Nom français : identifiant interne inchangé (clé unique, sert aux
+        # requêtes ci-dessous) ; le nom arabe n'est que de l'affichage.
+        # self.categories_data garde les deux, dans le même ordre que la liste.
+        categories = execute_query("SELECT nom, nom_ar FROM categories ORDER BY nom ASC", fetch='all') or []
+        self.categories_data = categories
+        for nom, nom_ar in categories:
+            self.listbox.insert(tk.END, get_display_name(nom, nom_ar))
 
     def on_select(self, event=None):
         selection = self.listbox.curselection()
         if selection:
-            nom_selectionne = self.listbox.get(selection[0])
-            self.entry_var.set(nom_selectionne)
+            nom, nom_ar = self.categories_data[selection[0]]
+            self.entry_var.set(nom)
+            self.entry_ar_var.set(nom_ar or "")
 
     def ajouter(self):
         nouveau_nom = self.entry_var.get().strip()
+        nouveau_nom_ar = self.entry_ar_var.get().strip()
         if not nouveau_nom: messagebox.showwarning(get_text("warning"), get_text("category_name_empty_error"), parent=self); return
         if execute_query("SELECT id FROM categories WHERE nom = ?", (nouveau_nom,), fetch='one'): messagebox.showerror(get_text("error"), get_text("category_already_exists_error"), parent=self); return
-        execute_query("INSERT INTO categories (nom) VALUES (?)", (nouveau_nom,))
+        execute_query("INSERT INTO categories (nom, nom_ar) VALUES (?, ?)", (nouveau_nom, nouveau_nom_ar or None))
         self.charger_categories()
-        self.entry_var.set("")
+        self.entry_var.set(""); self.entry_ar_var.set("")
 
     def renommer(self):
         selection = self.listbox.curselection()
         if not selection: messagebox.showwarning(get_text("warning"), get_text("select_category_to_edit_warning"), parent=self); return
-        ancien_nom = self.listbox.get(selection[0])
+        ancien_nom, _ = self.categories_data[selection[0]]
         nouveau_nom = self.entry_var.get().strip()
+        nouveau_nom_ar = self.entry_ar_var.get().strip()
         if not nouveau_nom: messagebox.showwarning(get_text("warning"), get_text("category_name_empty_error"), parent=self); return
         if nouveau_nom != ancien_nom and execute_query("SELECT id FROM categories WHERE nom = ?", (nouveau_nom,), fetch='one'): messagebox.showerror(get_text("error"), get_text("category_name_used_error"), parent=self); return
-        execute_query("UPDATE categories SET nom = ? WHERE nom = ?", (nouveau_nom, ancien_nom))
+        execute_query("UPDATE categories SET nom = ?, nom_ar = ? WHERE nom = ?", (nouveau_nom, nouveau_nom_ar or None, ancien_nom))
         self.charger_categories()
-        self.entry_var.set("")
+        self.entry_var.set(""); self.entry_ar_var.set("")
 
     def supprimer(self):
         selection = self.listbox.curselection()
         if not selection: messagebox.showwarning(get_text("warning"), get_text("select_category_to_delete_warning"), parent=self); return
-        nom_a_supprimer = self.listbox.get(selection[0])
-        if messagebox.askyesno(get_text("confirm_delete_title"), get_text("delete_category_confirm").format(name=nom_a_supprimer), parent=self):
+        nom_a_supprimer, _ = self.categories_data[selection[0]]
+        nom_affiche = self.listbox.get(selection[0])
+        if messagebox.askyesno(get_text("confirm_delete_title"), get_text("delete_category_confirm").format(name=nom_affiche), parent=self):
             execute_query("DELETE FROM categories WHERE nom = ?", (nom_a_supprimer,))
             self.charger_categories()
-            self.entry_var.set("")
+            self.entry_var.set(""); self.entry_ar_var.set("")
 
     def fermer(self):
         self.parent.charger_donnees_initiales()
@@ -524,12 +554,12 @@ class GererTarifsPartenaireWindow(DynamicToplevel):
         # --- LOGIQUE DYNAMIQUE ---
         if partenaire_type == 'client_pro':
             # Pour un client, on affiche les produits à vendre.
-            query = "SELECT id, nom, prix FROM produits WHERE type='vente' ORDER BY nom"
+            query = "SELECT id, nom, nom_ar, prix FROM produits WHERE type='vente' ORDER BY nom"
             default_price_col_key = "col_default_price"
 
         elif partenaire_type == 'fournisseur':
             # Pour un fournisseur, on affiche les matières premières ET les produits de revente.
-            query = "SELECT id, nom, prix_achat FROM produits WHERE type='consommation' OR origine='achete' ORDER BY nom"
+            query = "SELECT id, nom, nom_ar, prix_achat FROM produits WHERE type='consommation' OR origine='achete' ORDER BY nom"
             default_price_col_key = "col_default_purchase_price"
 
         else:
@@ -550,7 +580,7 @@ class GererTarifsPartenaireWindow(DynamicToplevel):
         prix_speciaux_existants = execute_query("SELECT produit_id, prix_special FROM partenaire_prix WHERE partenaire_id = ?", (self.partenaire_id,), fetch='all') or []
         prix_map = {prod_id: prix for prod_id, prix in prix_speciaux_existants}
 
-        for prod_id, nom, prix_defaut in produits_a_afficher:
+        for prod_id, nom, nom_ar, prix_defaut in produits_a_afficher:
             row_frame = tk.Frame(scrollable_frame, bg=WHITE, highlightbackground=BORDER, highlightthickness=1)
             row_frame.pack(fill="x", pady=2, padx=2)
             row_frame.columnconfigure((0, 1, 2), weight=1)
@@ -561,7 +591,7 @@ class GererTarifsPartenaireWindow(DynamicToplevel):
 
             prix_defaut_affiche = prix_defaut or 0
             tk.Label(row_frame, text=f"{int(prix_defaut_affiche)} {get_text('currency_symbol')}", font=("Cairo", 16), bg=WHITE, fg=TEXT_PRIMARY).grid(row=0, column=1)
-            tk.Label(row_frame, text=nom, font=("Cairo", 16), bg=WHITE, fg=TEXT_PRIMARY, anchor="e").grid(row=0, column=2, sticky="ew", padx=(0, 10))
+            tk.Label(row_frame, text=get_display_name(nom, nom_ar), font=("Cairo", 16), bg=WHITE, fg=TEXT_PRIMARY, anchor="e").grid(row=0, column=2, sticky="ew", padx=(0, 10))
             self.entries[prod_id] = prix_special_var
 
         save_button = ctk.CTkButton(

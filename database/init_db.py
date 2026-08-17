@@ -25,6 +25,20 @@ def _migrate_plaintext_passwords(cur):
         print(f"Migration mots de passe : {migres} compte(s) converti(s) en hash sécurisé.")
 
 
+def _migrate_bilingual_names(cur):
+    """
+    Ajoute la colonne `nom_ar` (nom arabe, saisi manuellement) aux tables
+    `categories` et `produits` si elle n'existe pas encore. Idempotent : ne
+    touche à rien si la colonne est déjà là. Ne modifie aucune donnée
+    existante — `nom` reste le nom français, `nom_ar` démarre vide (repli
+    sur le français tant qu'il n'est pas renseigné).
+    """
+    for table in ("categories", "produits"):
+        colonnes = {row[1] for row in cur.execute(f"PRAGMA table_info({table})").fetchall()}
+        if "nom_ar" not in colonnes:
+            cur.execute(f"ALTER TABLE {table} ADD COLUMN nom_ar TEXT")
+
+
 def init_db():
     """
     Initialise la base de données et crée toutes les tables si elles n'existent pas.
@@ -192,6 +206,8 @@ def init_db():
         )
     """)
 
+
+    _migrate_bilingual_names(cur)
 
     cur.execute("SELECT COUNT(id) FROM users")
     if cur.fetchone()[0] == 0:

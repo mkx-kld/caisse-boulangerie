@@ -5,7 +5,7 @@ from tkinter import messagebox
 from translations import get_text
 from services.expense_service import ExpenseService
 from services.partner_service import PartnerService
-from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, font
+from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, SELECTION_BG, font
 
 ENTRY_WIDTH = 340
 ENTRY_HEIGHT = 48
@@ -100,6 +100,7 @@ class ExpensesManagementFrame(ctk.CTkFrame):
             tab, values=product_names, state="readonly", justify="right", width=ENTRY_WIDTH, height=ENTRY_HEIGHT,
             font=font(FIELD_FONT_SIZE), dropdown_font=font(FIELD_FONT_SIZE),
             fg_color=WHITE, border_color=BORDER, button_color=ACCENT, button_hover_color=ACCENT_DARK, text_color=TEXT_PRIMARY,
+            dropdown_fg_color=WHITE, dropdown_hover_color=SELECTION_BG, dropdown_text_color=TEXT_PRIMARY,
         )
         self.purchase_product_combo.set('')
         self.purchase_product_combo.pack()
@@ -175,6 +176,7 @@ class ExpensesManagementFrame(ctk.CTkFrame):
             tab, values=supplier_names, state="readonly", justify="right", width=ENTRY_WIDTH, height=ENTRY_HEIGHT,
             font=font(FIELD_FONT_SIZE), dropdown_font=font(FIELD_FONT_SIZE),
             fg_color=WHITE, border_color=BORDER, button_color=ACCENT, button_hover_color=ACCENT_DARK, text_color=TEXT_PRIMARY,
+            dropdown_fg_color=WHITE, dropdown_hover_color=SELECTION_BG, dropdown_text_color=TEXT_PRIMARY,
         )
         self.supplier_combo.set('')
         self.supplier_combo.pack()
@@ -219,6 +221,7 @@ class ExpensesManagementFrame(ctk.CTkFrame):
             tab, values=employee_names, state="readonly", justify="right", width=ENTRY_WIDTH, height=ENTRY_HEIGHT,
             font=font(FIELD_FONT_SIZE), dropdown_font=font(FIELD_FONT_SIZE),
             fg_color=WHITE, border_color=BORDER, button_color=ACCENT, button_hover_color=ACCENT_DARK, text_color=TEXT_PRIMARY,
+            dropdown_fg_color=WHITE, dropdown_hover_color=SELECTION_BG, dropdown_text_color=TEXT_PRIMARY,
         )
         self.employee_combo.set('')
         self.employee_combo.pack()

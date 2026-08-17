@@ -177,7 +177,7 @@ class VendeurFrame(ctk.CTkFrame):
         self.calculator_panel.set_selected_product(produit)
 
     def handle_add_item(self, produit, quantite):
-        item = {'nom': produit['nom'], 'qte': quantite, 'prix': produit['prix']}
+        item = {'nom': produit['nom'], 'nom_affiche': produit.get('nom_affiche', produit['nom']), 'qte': quantite, 'prix': produit['prix']}
         self.cart_panel.add_item_to_cart(item)
 
     def handle_cart_update(self, total_amount):

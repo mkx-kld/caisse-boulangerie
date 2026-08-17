@@ -11,7 +11,7 @@ from datetime import datetime
 from database.db_manager import execute_query
 from ui.components.app_dialogs import EmployeDetailsWindow # sera déplacé dans employee_dialogs
 from translations import get_text
-from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, ACCENT, font
+from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, ACCENT, SELECTION_BG, font
 
 class EmployesPanel(ctk.CTkFrame):
     def __init__(self, parent, controller):
@@ -22,7 +22,7 @@ class EmployesPanel(ctk.CTkFrame):
         style = ttk.Style(self)
         style.configure("Employes.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
         style.configure("Employes.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
-        style.map("Employes.Treeview", background=[("selected", ACCENT_DARK)], foreground=[("selected", WHITE)])
+        style.map("Employes.Treeview", background=[("selected", SELECTION_BG)], foreground=[("selected", TEXT_PRIMARY)])
         style.map("Employes.Treeview.Heading", background=[("active", ACCENT_DARK)])
 
         self.columnconfigure(0, weight=2)

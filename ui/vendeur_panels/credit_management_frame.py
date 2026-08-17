@@ -11,7 +11,7 @@ from translations import get_text
 from services.partner_service import PartnerService
 from utils import format_currency
 from ..dialogs.credit_dialogs import CreateOrEditPrivateClientDialog, RecordPaymentDialog, AddSaleToCreditDialog
-from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, font
+from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, SELECTION_BG, font
 
 class CreditManagementFrame(ctk.CTkFrame):
     def __init__(self, parent, controller):
@@ -30,7 +30,7 @@ class CreditManagementFrame(ctk.CTkFrame):
         style = ttk.Style(self)
         style.configure("Credit.Treeview", font=("Cairo", 16), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
         style.configure("Credit.Treeview.Heading", font=("Cairo", 18, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
-        style.map('Credit.Treeview', background=[('selected', ACCENT_DARK)], foreground=[('selected', WHITE)])
+        style.map('Credit.Treeview', background=[('selected', SELECTION_BG)], foreground=[('selected', TEXT_PRIMARY)])
         style.map('Credit.Treeview.Heading', background=[('active', ACCENT_DARK)], foreground=[('active', WHITE)])
 
         self.columnconfigure(0, weight=1); self.columnconfigure(1, weight=2); self.columnconfigure(2, weight=1)
@@ -105,9 +105,22 @@ class CreditManagementFrame(ctk.CTkFrame):
     def create_client_history_panel(self):
         outer, title_label, card = self._create_panel(1, 5, get_text("no_client_selected"))
         self.client_history_title_label = title_label
+        card.rowconfigure(0, weight=0)
+        card.rowconfigure(1, weight=1)
+
+        # Bandeau bien visible du solde total du client sélectionné : sans
+        # ça, il fallait additionner soi-même les lignes de l'historique pour
+        # savoir combien le client doit. Couleur selon le sens du solde,
+        # comme dans la liste des clients à gauche (SUCCESS = créance pour la
+        # boulangerie/le client doit, DANGER = la boulangerie doit au client).
+        self.client_debt_banner = ctk.CTkLabel(
+            card, text=get_text("client_total_zero_label"), font=font(18, "bold"),
+            text_color=WHITE, fg_color=TEXT_SECONDARY, corner_radius=8, height=44,
+        )
+        self.client_debt_banner.grid(row=0, column=0, sticky="ew", padx=12, pady=(12, 8))
 
         tree_wrap = ctk.CTkFrame(card, fg_color="transparent")
-        tree_wrap.grid(row=0, column=0, sticky="nsew", padx=12, pady=(12, 8))
+        tree_wrap.grid(row=1, column=0, sticky="nsew", padx=12, pady=(0, 8))
         tree_wrap.rowconfigure(0, weight=1)
         tree_wrap.columnconfigure(0, weight=1)
 
@@ -116,12 +129,17 @@ class CreditManagementFrame(ctk.CTkFrame):
         self.history_tree.heading("desc", text=get_text("col_description")); self.history_tree.heading("amount", text=get_text("col_amount")); self.history_tree.column("amount", width=120, anchor="e")
         self.history_tree.tag_configure('gain', foreground=SUCCESS); self.history_tree.tag_configure('perte', foreground=DANGER)
         self.history_tree.grid(row=0, column=0, sticky="nsew")
+        # Défilement indispensable : sans scrollbar, un client avec beaucoup
+        # de transactions avait des lignes invisibles et inaccessibles.
+        history_scrollbar = ttk.Scrollbar(tree_wrap, orient="vertical", command=self.history_tree.yview)
+        self.history_tree.configure(yscrollcommand=history_scrollbar.set)
+        history_scrollbar.grid(row=0, column=1, sticky="ns")
 
         # Empilés (au lieu de côte à côte) : la colonne du milieu n'est pas
         # assez large pour que les deux libellés complets tiennent côte à
         # côte sans être coupés, même en réduisant les marges.
         action_frame = ctk.CTkFrame(card, fg_color="transparent")
-        action_frame.grid(row=1, column=0, padx=12, pady=(0, 12), sticky="ew")
+        action_frame.grid(row=2, column=0, padx=12, pady=(0, 12), sticky="ew")
         # Les textes get_text(...) contiennent déjà leur icône (🚚, 💰...) —
         # ne pas en ajouter une deuxième ici.
         self.add_sale_button = ctk.CTkButton(action_frame, text=get_text("add_delivery_button"), state="disabled", command=self.add_sale_to_client, **self.btn_config, fg_color=ACCENT_DARK, hover_color=ACCENT)
@@ -225,12 +243,13 @@ class CreditManagementFrame(ctk.CTkFrame):
         if self.selected_partner_id is None:
             self.clear_right_panel(); return
 
-        partner_data = execute_query("SELECT nom, type_partenaire FROM partenaires WHERE id=?", (self.selected_partner_id,), fetch='one')
+        partner_data = execute_query("SELECT nom, type_partenaire, solde_credit FROM partenaires WHERE id=?", (self.selected_partner_id,), fetch='one')
         if not partner_data:
             self.clear_right_panel(); return
         self.selected_partner_type = partner_data[1]
 
         self.client_history_title_label.configure(text=get_text('client_history_title').format(name=partner_data[0]))
+        self._update_debt_banner(partner_data[2] or 0)
         self.add_sale_button.configure(state="normal"); self.payment_button.configure(state="normal")
 
         if self.selected_partner_type == 'client_particulier':
@@ -239,6 +258,20 @@ class CreditManagementFrame(ctk.CTkFrame):
             self.edit_button.configure(state="disabled"); self.delete_button.configure(state="disabled")
 
         self.load_history()
+
+    def _update_debt_banner(self, solde):
+        """Bandeau du solde total du client sélectionné, avec le même code
+        couleur que la liste des clients (voir _create_client_row)."""
+        if solde > 0:
+            texte = get_text("client_total_due_label").format(amount=format_currency(solde))
+            couleur = SUCCESS
+        elif solde < 0:
+            texte = get_text("client_total_credit_label").format(amount=format_currency(abs(solde)))
+            couleur = DANGER
+        else:
+            texte = get_text("client_total_zero_label")
+            couleur = TEXT_SECONDARY
+        self.client_debt_banner.configure(text=texte, fg_color=couleur)
 
     def refresh_selected_client(self):
         """Recharge les détails du client actuellement sélectionné (après un dialogue)."""
@@ -266,6 +299,7 @@ class CreditManagementFrame(ctk.CTkFrame):
     def clear_right_panel(self):
         self.selected_partner_id = None; self.selected_partner_type = None
         self.client_history_title_label.configure(text=get_text("no_client_selected"))
+        self.client_debt_banner.configure(text=get_text("client_total_zero_label"), fg_color=TEXT_SECONDARY)
         for i in self.history_tree.get_children(): self.history_tree.delete(i)
         self.add_sale_button.configure(state="disabled"); self.payment_button.configure(state="disabled")
         self.edit_button.configure(state="disabled"); self.delete_button.configure(state="disabled")

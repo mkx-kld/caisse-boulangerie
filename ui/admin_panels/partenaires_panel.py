@@ -14,7 +14,7 @@ from ..dialogs.credit_dialogs import RecordPaymentDialog
 from ..components.app_dialogs import VenteCreditWindow, GererTarifsPartenaireWindow
 from ..theme import (
     BG_PAGE, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY,
-    BORDER, SUCCESS, DANGER, TOTAL_BANNER, CREAM_TEXT, font,
+    BORDER, SUCCESS, DANGER, TOTAL_BANNER, CREAM_TEXT, SELECTION_BG, font,
 )
 
 class PartenairesPanel(ctk.CTkFrame):
@@ -113,7 +113,7 @@ class PartenairesPanel(ctk.CTkFrame):
         style = ttk.Style(self)
         style.configure("Partenaires.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
         style.configure("Partenaires.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
-        style.map('Partenaires.Treeview', foreground=[('selected', WHITE)], background=[('selected', ACCENT_DARK)])
+        style.map('Partenaires.Treeview', foreground=[('selected', TEXT_PRIMARY)], background=[('selected', SELECTION_BG)])
         style.map('Partenaires.Treeview.Heading', background=[('active', ACCENT_DARK)])
         self.partners_tree = ttk.Treeview(liste_container, columns=("solde", "type", "nom"), show="headings", style="Partenaires.Treeview")
         self.partners_tree.heading("nom", text=get_text("partner_list_col_name"), anchor="e"); self.partners_tree.column("nom", anchor="e")

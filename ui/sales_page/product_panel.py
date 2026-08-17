@@ -6,7 +6,7 @@ import os
 from PIL import Image, ImageOps
 from services.sales_service import SalesService
 from utils import format_currency
-from translations import get_text
+from translations import get_text, get_display_name
 from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, font
 
 
@@ -83,7 +83,7 @@ class ProductPanel(ctk.CTkFrame):
         """Charge les catégories et les produits de la première catégorie."""
         self._load_categories()
         if self.liste_categories:
-            self._load_products_by_category(self.liste_categories[0])
+            self._load_products_by_category(self.liste_categories[0][0])
         else:
             self._show_empty_state()
 
@@ -127,6 +127,9 @@ class ProductPanel(ctk.CTkFrame):
             card.grid_configure(row=row, column=col)
 
     def _load_categories(self):
+        # Liste de (nom_fr, nom_ar) : nom_fr reste l'identifiant utilisé pour
+        # filtrer les produits et retrouver l'icône, inchangé ; nom_ar ne sert
+        # qu'à choisir le texte affiché sur les boutons selon la langue.
         self.liste_categories = self.sales_service.get_categories_for_sale()
         self._categorie_font = font(17, "bold")
         self._rebuild_categorie_bar()
@@ -158,16 +161,20 @@ class ProductPanel(ctk.CTkFrame):
         if largeur_dispo <= 1:
             largeur_dispo = self.winfo_width() or 900
 
+        # cat_fr identifie la catégorie (filtrage, icône) ; cat_affiche est le
+        # texte du bouton selon la langue courante.
+        categories_affichage = [(nom_fr, get_display_name(nom_fr, nom_ar)) for nom_fr, nom_ar in self.liste_categories]
+
         gap = 8
         rows, current_row, current_width = [], [], 0
-        for cat in self.liste_categories:
-            btn_w = max(90, self._categorie_font.measure(cat) + 50)
+        for cat_fr, cat_affiche in categories_affichage:
+            btn_w = max(90, self._categorie_font.measure(cat_affiche) + 50)
             supplement = btn_w if not current_row else btn_w + gap
             if current_row and current_width + supplement > largeur_dispo:
                 rows.append(current_row)
                 current_row, current_width = [], 0
                 supplement = btn_w
-            current_row.append(cat)
+            current_row.append((cat_fr, cat_affiche))
             current_width += supplement
         if current_row:
             rows.append(current_row)
@@ -175,16 +182,16 @@ class ProductPanel(ctk.CTkFrame):
         for row in rows:
             row_frame = ctk.CTkFrame(self.categorie_frame, fg_color="transparent")
             row_frame.pack(fill="x", pady=2)
-            for cat in row:  # ordre RTL : le premier de la ligne est le plus à droite
-                largeur_btn = max(90, self._categorie_font.measure(cat) + 50)
+            for cat_fr, cat_affiche in row:  # ordre RTL : le premier de la ligne est le plus à droite
+                largeur_btn = max(90, self._categorie_font.measure(cat_affiche) + 50)
                 btn = ctk.CTkButton(
-                    row_frame, text=cat, font=self._categorie_font, height=48, width=largeur_btn,
-                    corner_radius=8, command=lambda c=cat: self._load_products_by_category(c),
+                    row_frame, text=cat_affiche, font=self._categorie_font, height=48, width=largeur_btn,
+                    corner_radius=8, command=lambda c=cat_fr: self._load_products_by_category(c),
                     fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER,
                     border_width=1, border_color=BORDER,
                 )
                 btn.pack(side="right", padx=4)
-                self.categorie_buttons[cat] = btn
+                self.categorie_buttons[cat_fr] = btn
 
         if self.categorie_active:
             self._set_categorie_active(self.categorie_active)
@@ -213,7 +220,8 @@ class ProductPanel(ctk.CTkFrame):
         self.current_cards = []
         self.card_columns = self._compute_columns()
 
-        for nom, prix, photo_path in produits:
+        for nom, nom_ar, prix, photo_path in produits:
+            nom_affiche_complet = get_display_name(nom, nom_ar)
             card = ctk.CTkFrame(
                 self.produit_frame, fg_color=BG_CARD, corner_radius=10, border_width=1, border_color=BORDER,
                 width=CARD_WIDTH, height=CARD_HEIGHT,
@@ -234,8 +242,11 @@ class ProductPanel(ctk.CTkFrame):
                 except Exception:
                     photo_image = None
 
-            # Utilise une fonction lambda pour passer les données au callback
-            command = lambda n=nom, p=int(prix): self.on_product_select({'nom': n, 'prix': p})
+            # Utilise une fonction lambda pour passer les données au callback.
+            # 'nom' (français) reste l'identifiant transmis à la vente
+            # (recherche du produit en base, inchangé) ; 'nom_affiche' ne sert
+            # qu'à l'affichage dans la suite du flux (calculatrice, panier).
+            command = lambda n=nom, na=nom_affiche_complet, p=int(prix): self.on_product_select({'nom': n, 'nom_affiche': na, 'prix': p})
 
             if photo_image is not None:
                 img_button = ctk.CTkButton(
@@ -265,7 +276,7 @@ class ProductPanel(ctk.CTkFrame):
             # Zone de nom à hauteur fixe (jusqu'à 2 lignes) : la carte ne
             # change jamais de taille, même avec un nom long — au-delà de
             # NAME_MAX_CHARS, le nom est raccourci avec "…".
-            nom_affiche = nom if len(nom) <= NAME_MAX_CHARS else nom[:NAME_MAX_CHARS - 1].rstrip() + "…"
+            nom_affiche = nom_affiche_complet if len(nom_affiche_complet) <= NAME_MAX_CHARS else nom_affiche_complet[:NAME_MAX_CHARS - 1].rstrip() + "…"
             name_zone = ctk.CTkFrame(card, fg_color="transparent", width=CARD_WIDTH - 12, height=NAME_ZONE_HEIGHT)
             name_zone.pack(pady=(0, 0))
             name_zone.pack_propagate(False)

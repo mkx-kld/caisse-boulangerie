@@ -9,7 +9,7 @@ from database.db_manager import execute_query
 from ui.components.input_popups import CalendarPopup
 from translations import get_text
 from utils import format_currency
-from ..theme import BG_PAGE, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, TOTAL_BANNER, CREAM_TEXT, font
+from ..theme import BG_PAGE, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, TOTAL_BANNER, CREAM_TEXT, SELECTION_BG, font
 
 class ActivitesPanel(ctk.CTkFrame):
     def __init__(self, parent, controller):
@@ -78,7 +78,7 @@ class ActivitesPanel(ctk.CTkFrame):
         style = ttk.Style(self)
         style.configure("Activity.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
         style.configure("Activity.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
-        style.map('Activity.Treeview', background=[('selected', ACCENT_DARK)], foreground=[('selected', WHITE)])
+        style.map('Activity.Treeview', background=[('selected', SELECTION_BG)], foreground=[('selected', TEXT_PRIMARY)])
         style.map('Activity.Treeview.Heading', background=[('active', ACCENT_DARK)])
         self.tree_activites = ttk.Treeview(report_frame, columns=("partner", "user", "type", "amount", "date", "description"), show="headings", style="Activity.Treeview")
         self.tree_activites.heading("description", text=get_text("col_description"), anchor="e"); self.tree_activites.column("description", anchor="e", width=400)

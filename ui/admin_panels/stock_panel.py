@@ -4,12 +4,12 @@ import tkinter as tk
 import customtkinter as ctk
 from tkinter import ttk, messagebox
 from datetime import datetime
-from translations import get_text
+from translations import get_text, get_display_name
 
 from database.db_manager import execute_query, transaction
 from ui.components.input_popups import CalculatorPopup
 from ui.components.app_dialogs import TransformationStockWindow
-from ..theme import BG_PAGE, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, font
+from ..theme import BG_PAGE, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, SELECTION_BG, font
 
 class StockPanel(ctk.CTkFrame):
     def __init__(self, parent, controller):
@@ -81,7 +81,7 @@ class StockPanel(ctk.CTkFrame):
 
         style = ttk.Style(self)
         style.configure("Stock.Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
-        style.map("Stock.Treeview", background=[("selected", ACCENT_DARK)], foreground=[("selected", WHITE)])
+        style.map("Stock.Treeview", background=[("selected", SELECTION_BG)], foreground=[("selected", TEXT_PRIMARY)])
         style.configure("Stock.Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
         style.map("Stock.Treeview.Heading", background=[("active", ACCENT_DARK)])
         self.produits_tree = ttk.Treeview(liste_produits_frame, columns=("stock", "nom"), show="headings", style="Stock.Treeview")
@@ -127,10 +127,10 @@ class StockPanel(ctk.CTkFrame):
         selection = self.produits_tree.selection()
         if not selection: return
         produit_id = selection[0]
-        produit_data = execute_query("SELECT id, nom, origine, prix_achat FROM produits WHERE id = ?", (produit_id,), fetch='one')
+        produit_data = execute_query("SELECT id, nom, nom_ar, origine, prix_achat FROM produits WHERE id = ?", (produit_id,), fetch='one')
         if not produit_data: return
 
-        self.selected_produit = {'id': produit_data[0], 'nom': produit_data[1], 'origine': produit_data[2], 'prix_achat': produit_data[3]}
+        self.selected_produit = {'id': produit_data[0], 'nom': get_display_name(produit_data[1], produit_data[2]), 'origine': produit_data[3], 'prix_achat': produit_data[4]}
         self.nom_produit_var.set(self.selected_produit['nom'])
         self.qte_var.set("1")
         self.fournisseur_var.set("")
@@ -195,9 +195,9 @@ class StockPanel(ctk.CTkFrame):
 
     def charger_produits_liste(self):
         for row in self.produits_tree.get_children(): self.produits_tree.delete(row)
-        produits = execute_query("SELECT id, nom, stock FROM produits ORDER BY nom", fetch='all') or []
-        for pid, nom, stock in produits:
-            self.produits_tree.insert("", "end", iid=pid, values=(int(stock or 0), nom))
+        produits = execute_query("SELECT id, nom, nom_ar, stock FROM produits ORDER BY nom", fetch='all') or []
+        for pid, nom, nom_ar, stock in produits:
+            self.produits_tree.insert("", "end", iid=pid, values=(int(stock or 0), get_display_name(nom, nom_ar)))
 
     def charger_historique(self):
         for row in self.historique_tree.get_children(): self.historique_tree.delete(row)

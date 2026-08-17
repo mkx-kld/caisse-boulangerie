@@ -18,6 +18,7 @@ TEXT_SECONDARY = "#8A5A2B" # Texte secondaire (brun clair)
 BORDER = "#EAD8BC"         # Bordure (beige)
 TOTAL_BANNER = "#4A3529"   # Bandeau du total (brun espresso)
 CREAM_TEXT = BG_PAGE        # Texte crème sur fond foncé
+SELECTION_BG = "#F2E0C4"   # Fond d'une ligne sélectionnée dans un tableau (beige clair, doux)
 
 # --- Boutons d'action ---
 SUCCESS = "#6B8E4E"  # Valider / confirmer
@@ -47,6 +48,14 @@ def apply_appearance():
     except Exception:
         pass
 
+    # Couleur de sélection commune à tous les tableaux (Treeview) de
+    # l'appli : un beige clair plutôt que le caramel foncé, pour que le
+    # texte (brun foncé) reste bien lisible sur la ligne sélectionnée.
+    # Chaque panneau définit son propre style nommé (ex: "Stock.Treeview")
+    # qui hérite de "Treeview", donc ce réglage sert de valeur par défaut
+    # pour tout nouveau tableau qui n'a pas encore son style dédié.
+    ttk.Style().map("Treeview", background=[("selected", SELECTION_BG)], foreground=[("selected", TEXT_PRIMARY)])
+
     # --- Menus déroulants (ttk.Combobox), une seule fois pour toute
     # l'appli : fond clair, texte brun, bordure beige, au lieu du gris/blanc
     # Windows par défaut.
@@ -65,6 +74,22 @@ def apply_appearance():
         selectforeground=[("readonly", TEXT_PRIMARY)],
         bordercolor=[("focus", ACCENT_DARK)],
     )
+
+    # --- Menus déroulants CTkComboBox (widget CustomTkinter, différent du
+    # ttk.Combobox ci-dessus) : leur liste déroulante est un tkinter.Menu
+    # dont les couleurs par défaut viennent de ThemeManager.theme["DropdownMenu"]
+    # (gris clair par défaut). On change ce défaut global une seule fois, pour
+    # que toute CTkComboBox créée sans dropdown_fg_color/... explicite hérite
+    # quand même de la charte (fond clair, texte brun). Le texte reste fixe
+    # sur ce widget (pas de changement de couleur au survol côté Windows),
+    # d'où un survol en beige clair plutôt qu'en caramel, pour rester lisible.
+    try:
+        from customtkinter import ThemeManager
+        ThemeManager.theme["DropdownMenu"]["fg_color"] = WHITE
+        ThemeManager.theme["DropdownMenu"]["hover_color"] = SELECTION_BG
+        ThemeManager.theme["DropdownMenu"]["text_color"] = TEXT_PRIMARY
+    except Exception:
+        pass
 
     # La liste qui s'ouvre au clic n'est pas un widget ttk (un Listbox Tk
     # classique) : elle se règle via la base d'options, pas via ttk.Style.

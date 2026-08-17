@@ -3,19 +3,24 @@
 
 from datetime import datetime
 from database.db_manager import execute_query, transaction
-from translations import get_text
+from translations import get_text, get_display_name
 
 class SalesService:
     @staticmethod
     def get_categories_for_sale():
-        """Récupère les catégories de produits destinés à la vente."""
-        query = "SELECT DISTINCT c.nom FROM categories c JOIN produits p ON c.id = p.categorie_id WHERE p.type = 'vente' ORDER BY c.nom"
-        return [row[0] for row in execute_query(query, fetch='all') or []]
+        """
+        Récupère les catégories de produits destinés à la vente : (nom_fr,
+        nom_ar) par catégorie. nom_fr reste l'identifiant utilisé pour
+        filtrer les produits (get_products_by_category) ; nom_ar ne sert
+        qu'à choisir le texte affiché selon la langue courante.
+        """
+        query = "SELECT DISTINCT c.nom, c.nom_ar FROM categories c JOIN produits p ON c.id = p.categorie_id WHERE p.type = 'vente' ORDER BY c.nom"
+        return execute_query(query, fetch='all') or []
 
     @staticmethod
     def get_products_by_category(categorie):
-        """Récupère les produits d'une catégorie spécifique."""
-        query = "SELECT p.nom, p.prix, p.photo_path FROM produits p JOIN categories c ON p.categorie_id = c.id WHERE c.nom = ? AND p.type = 'vente' ORDER BY p.nom"
+        """Récupère les produits d'une catégorie spécifique (categorie = nom français, identifiant inchangé)."""
+        query = "SELECT p.nom, p.nom_ar, p.prix, p.photo_path FROM produits p JOIN categories c ON p.categorie_id = c.id WHERE c.nom = ? AND p.type = 'vente' ORDER BY p.nom"
         return execute_query(query, (categorie,), fetch='all') or []
 
     @staticmethod
@@ -86,10 +91,10 @@ class SalesService:
         sales_history = []
         for vente_id, heure, total in ventes:
             details_list = execute_query(
-                "SELECT p.nom, dv.quantite FROM details_vente dv JOIN produits p ON p.id = dv.produit_id WHERE dv.vente_id = ?",
+                "SELECT p.nom, p.nom_ar, dv.quantite FROM details_vente dv JOIN produits p ON p.id = dv.produit_id WHERE dv.vente_id = ?",
                 (vente_id,), fetch='all'
             ) or []
-            details_str = get_text("list_separator").join([f"{qte}x {nom}" for nom, qte in details_list])
+            details_str = get_text("list_separator").join([f"{qte}x {get_display_name(nom, nom_ar)}" for nom, nom_ar, qte in details_list])
             sales_history.append({
                 "id": vente_id,
                 "heure": heure.split('.')[0][:5],

@@ -23,7 +23,8 @@ TEXTS = {
             # --- Panneau Admin: Produits ---
         "products_panel_title": "إدارة المنتجات",
         "product_form_title": "تفاصيل المنتج",
-        "product_name": "اسم المنتج:",
+        "product_name": "اسم المنتج (بالفرنسية):",
+        "product_name_ar": "اسم المنتج (بالعربية):",
         "selling_price": "سعر البيع:",
         "purchase_price": "سعر الشراء:",
         "product_category": "الصنف:",
@@ -232,6 +233,9 @@ TEXTS = {
         "add_delivery_button": "🚚 إضافة توصيل (زبون محترف)",
         "client_history_title": "سجل معاملات الزبون: {name}",
         "no_client_selected": "الرجاء تحديد زبون لعرض التفاصيل",
+        "client_total_due_label": "إجمالي المبلغ المستحق: {amount}",
+        "client_total_credit_label": "رصيد دائن للزبون: {amount}",
+        "client_total_zero_label": "لا يوجد رصيد مستحق",
         "process_payment_button": "💰 تحصيل دفعة",
         "add_pro_delivery_title": "تسجيل توصيل لزبون محترف",
         "select_pro_client_label": "اختر الزبون المحترف:",
@@ -385,7 +389,8 @@ TEXTS = {
         "col_comment": "ملاحظة",
 
         "categories_management_title": "إدارة الأصناف",
-        "category_name_label": "اسم الصنف:",
+        "category_name_label": "اسم الصنف (بالفرنسية):",
+        "category_name_ar_label": "اسم الصنف (بالعربية):",
         "edit_button_short": "📝 تعديل",
         "category_name_empty_error": "اسم الصنف لا يمكن أن يكون فارغًا.",
         "category_already_exists_error": "هذا الصنف موجود بالفعل.",
@@ -430,7 +435,8 @@ TEXTS = {
         # --- Panneau Admin: Produits ---
         "products_panel_title": "Gestion des produits",
         "product_form_title": "Détails du produit",
-        "product_name": "Nom du produit :",
+        "product_name": "Nom du produit (français) :",
+        "product_name_ar": "Nom du produit (arabe) :",
         "selling_price": "Prix de vente :",
         "purchase_price": "Prix d'achat :",
         "product_category": "Catégorie :",
@@ -638,6 +644,9 @@ TEXTS = {
         "add_delivery_button": "🚚 Ajouter une livraison (client pro)",
         "client_history_title": "Historique des transactions du client : {name}",
         "no_client_selected": "Veuillez sélectionner un client pour voir les détails",
+        "client_total_due_label": "Total dû : {amount}",
+        "client_total_credit_label": "Avoir du client : {amount}",
+        "client_total_zero_label": "Aucun solde en cours",
         "process_payment_button": "💰 Encaisser un paiement",
         "add_pro_delivery_title": "Enregistrer une livraison pour un client pro",
         "select_pro_client_label": "Choisir le client professionnel :",
@@ -791,7 +800,8 @@ TEXTS = {
         "col_comment": "Remarque",
 
         "categories_management_title": "Gestion des catégories",
-        "category_name_label": "Nom de la catégorie :",
+        "category_name_label": "Nom de la catégorie (français) :",
+        "category_name_ar_label": "Nom de la catégorie (arabe) :",
         "edit_button_short": "📝 Modifier",
         "category_name_empty_error": "Le nom de la catégorie ne peut pas être vide.",
         "category_already_exists_error": "Cette catégorie existe déjà.",
@@ -840,6 +850,19 @@ current_language = _load_language()
 
 def get_text(key):
     return TEXTS[current_language].get(key, f"[{key.upper()}]")
+
+
+def get_display_name(nom_fr, nom_ar=None):
+    """
+    Nom à afficher pour un produit/catégorie selon la langue courante de
+    l'appli : le nom arabe s'il existe et que l'appli est en arabe, sinon le
+    nom français en repli (jamais de case vide). L'identification interne
+    (ventes, stock, recettes) continue de se faire par id ou par le nom
+    français inchangé ; cette fonction ne sert qu'à l'affichage.
+    """
+    if current_language == "ar" and nom_ar:
+        return nom_ar
+    return nom_fr
 
 
 def set_language(lang):

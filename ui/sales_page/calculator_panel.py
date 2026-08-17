@@ -90,7 +90,8 @@ class CalculatorPanel(ctk.CTkFrame):
     def set_selected_product(self, produit):
         """Méthode publique pour mettre à jour le produit sélectionné depuis l'extérieur."""
         self.produit_selectionne = produit
-        self.label_produit_selectionne.configure(text=f"{produit['nom']} - {format_currency(produit['prix'])}", font=font(22, "bold"), text_color=ACCENT)
+        nom_affiche = produit.get('nom_affiche', produit['nom'])
+        self.label_produit_selectionne.configure(text=f"{nom_affiche} - {format_currency(produit['prix'])}", font=font(22, "bold"), text_color=ACCENT)
         self.entry_calc.focus_set()
         self.entry_calc.delete(0, ctk.END)
         self.entry_calc.insert(0, "1")

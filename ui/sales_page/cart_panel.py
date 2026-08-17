@@ -6,7 +6,7 @@ from tkinter import ttk, messagebox
 from services.sales_service import SalesService
 from utils import format_currency
 from translations import get_text
-from ..theme import WHITE, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, CREAM_TEXT, font
+from ..theme import WHITE, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, CREAM_TEXT, SELECTION_BG, font
 
 
 class CartPanel(ctk.CTkFrame):
@@ -39,7 +39,7 @@ class CartPanel(ctk.CTkFrame):
             "Panier.Treeview", font=("Cairo", 17), rowheight=44,
             background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0,
         )
-        style.map("Panier.Treeview", background=[("selected", ACCENT_DARK)], foreground=[("selected", CREAM_TEXT)])
+        style.map("Panier.Treeview", background=[("selected", SELECTION_BG)], foreground=[("selected", TEXT_PRIMARY)])
         # Le thème ttk "clam" (voir apply_appearance) applique correctement
         # le fond personnalisé des en-têtes : texte crème bien lisible dessus.
         style.configure(
@@ -107,7 +107,7 @@ class CartPanel(ctk.CTkFrame):
         total = 0
         for item in self.panier:
             total_ligne = item['prix'] * item['qte']
-            self.panier_tree.insert("", "end", values=(format_currency(total_ligne), format_currency(item['prix']), item['qte'], item['nom']))
+            self.panier_tree.insert("", "end", values=(format_currency(total_ligne), format_currency(item['prix']), item['qte'], item.get('nom_affiche', item['nom'])))
             total += total_ligne
         # Notifie le parent du nouveau total
         self.on_cart_update(total)

@@ -10,8 +10,8 @@ from PIL import Image, ImageOps
 from database.db_manager import execute_query, transaction
 from ui.components.app_dialogs import GestionCategoriesWindow # sera déplacé dans product_dialogs
 from ui.components.input_popups import CalculatorPopup, KeyboardPopup
-from translations import get_text
-from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, font
+from translations import get_text, get_display_name
+from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, SELECTION_BG, font
 
 MAX_INGREDIENTS = 4  # nombre de lignes ingrédient+quantité visibles dans le formulaire de recette
 
@@ -37,7 +37,7 @@ class ProduitsPanel(ctk.CTkFrame):
         self.option_add('*TCombobox*Listbox.font', ('Cairo', 17))
         style.configure("Treeview", font=("Cairo", 17), rowheight=42, background=WHITE, fieldbackground=WHITE, foreground=TEXT_PRIMARY, borderwidth=0)
         style.configure("Treeview.Heading", font=("Cairo", 19, "bold"), background=ACCENT_DARK, foreground=WHITE, borderwidth=0)
-        style.map('Treeview', background=[('selected', ACCENT_DARK)], foreground=[('selected', WHITE)])
+        style.map('Treeview', background=[('selected', SELECTION_BG)], foreground=[('selected', TEXT_PRIMARY)])
         style.map('Treeview.Heading', background=[('active', ACCENT_DARK)])
 
         self.creer_widgets()
@@ -149,9 +149,10 @@ class ProduitsPanel(ctk.CTkFrame):
         font_label = ("Cairo", 17); font_entry = ("Cairo", 16)
         parent.columnconfigure(1, weight=1)
 
-        self.nom_var = tk.StringVar(); self.prix_vente_var = tk.StringVar(); self.prix_achat_var = tk.StringVar()
+        self.nom_var = tk.StringVar(); self.nom_ar_var = tk.StringVar(); self.prix_vente_var = tk.StringVar(); self.prix_achat_var = tk.StringVar()
         self.categorie_var = tk.StringVar(); self.type_var = tk.StringVar(); self.origine_var = tk.StringVar()
         self.mode_gestion_var = tk.StringVar()
+        self.categories_id_map = {}  # nom affiché (bilingue) -> id de catégorie
         # Jusqu'à MAX_INGREDIENTS lignes ingrédient + quantité pour la recette.
         self.ingredient_vars = [tk.StringVar() for _ in range(MAX_INGREDIENTS)]
         self.qte_ingredient_vars = [tk.StringVar() for _ in range(MAX_INGREDIENTS)]
@@ -161,6 +162,11 @@ class ProduitsPanel(ctk.CTkFrame):
         tk.Label(parent, text=get_text("product_name"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=row, column=3, padx=5, pady=5, sticky="e")
         ttk.Entry(parent, textvariable=self.nom_var, font=font_entry, justify="right").grid(row=row, column=1, columnspan=2, sticky="ew", padx=5)
         ctk.CTkButton(parent, text="✏️", font=font(16), width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_popup(KeyboardPopup, self.nom_var)).grid(row=row, column=0, padx=(5, 0))
+        row += 1
+
+        tk.Label(parent, text=get_text("product_name_ar"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=row, column=3, padx=5, pady=5, sticky="e")
+        ttk.Entry(parent, textvariable=self.nom_ar_var, font=font_entry, justify="right").grid(row=row, column=1, columnspan=2, sticky="ew", padx=5)
+        ctk.CTkButton(parent, text="✏️", font=font(16), width=32, height=44, corner_radius=8, fg_color=WHITE, text_color=TEXT_SECONDARY, hover_color=BORDER, border_width=1, border_color=BORDER, command=lambda: self.open_popup(KeyboardPopup, self.nom_ar_var)).grid(row=row, column=0, padx=(5, 0))
         row += 1
 
         tk.Label(parent, text=get_text("selling_price"), font=font_label, bg=WHITE, fg=TEXT_PRIMARY).grid(row=row, column=3, padx=5, pady=5, sticky="e")
@@ -190,6 +196,7 @@ class ProduitsPanel(ctk.CTkFrame):
                 recette_frame, variable=self.ingredient_vars[i], font=font(16), justify="right",
                 height=44, state="readonly", fg_color=WHITE, border_color=BORDER, text_color=TEXT_PRIMARY,
                 button_color=ACCENT, button_hover_color=ACCENT_DARK, dropdown_font=font(16),
+                dropdown_fg_color=WHITE, dropdown_hover_color=SELECTION_BG, dropdown_text_color=TEXT_PRIMARY,
             )
             ingredient_combo.grid(row=i + 1, column=2, padx=5, pady=4, sticky="ew")
             self.ingredient_combos.append(ingredient_combo)
@@ -230,8 +237,11 @@ class ProduitsPanel(ctk.CTkFrame):
         self.vider_champs()
 
     def charger_all_products_for_recipe(self):
-        all_prods = execute_query("SELECT id, nom FROM produits ORDER BY nom", fetch='all') or []
-        self.all_products_map = {name: prod_id for prod_id, name in all_prods}
+        # Nom affiché selon la langue courante (repli sur le français) : sert
+        # à la fois à peupler les listes déroulantes et, dans on_item_select,
+        # à retrouver le nom à afficher pour un ingredient_id donné.
+        all_prods = execute_query("SELECT id, nom, nom_ar FROM produits ORDER BY nom", fetch='all') or []
+        self.all_products_map = {get_display_name(nom, nom_ar): prod_id for prod_id, nom, nom_ar in all_prods}
         valeurs = [get_text("no_ingredient")] + list(self.all_products_map.keys())
         for combo in self.ingredient_combos:
             combo.configure(values=valeurs)
@@ -240,24 +250,26 @@ class ProduitsPanel(ctk.CTkFrame):
     def charger_produits(self):
         for row in self.tree.get_children(): self.tree.delete(row)
 
-        produits = execute_query("SELECT id, nom, prix, stock FROM produits ORDER BY nom", fetch='all') or []
+        produits = execute_query("SELECT id, nom, nom_ar, prix, stock FROM produits ORDER BY nom", fetch='all') or []
 
         # Un produit peut désormais avoir plusieurs ingrédients : on les
         # regroupe par produit AVANT d'insérer dans la liste, plutôt qu'une
         # ligne par ingrédient (ce qui provoquerait un identifiant dupliqué
         # dans le Treeview dès qu'un produit a plus d'un ingrédient).
         comp_rows = execute_query(
-            "SELECT comp.produit_final_id, ing.nom, comp.quantite_ingredient "
+            "SELECT comp.produit_final_id, ing.nom, ing.nom_ar, comp.quantite_ingredient "
             "FROM produit_composition comp JOIN produits ing ON comp.ingredient_id = ing.id",
             fetch='all'
         ) or []
         compositions = {}
-        for prod_id, ing_nom, ing_qte in comp_rows:
-            compositions.setdefault(prod_id, []).append(f"{ing_qte} x {ing_nom}")
+        for prod_id, ing_nom, ing_nom_ar, ing_qte in comp_rows:
+            ing_affiche = get_display_name(ing_nom, ing_nom_ar)
+            compositions.setdefault(prod_id, []).append(f"{ing_qte} x {ing_affiche}")
 
-        for prod_id, nom, prix, stock in produits:
-            composition_text = get_text("list_separator").join(compositions.get(prod_id, [])) or "—"
-            self.tree.insert("", "end", iid=prod_id, values=(composition_text, stock, int(prix or 0), nom))
+        for prod_id, nom, nom_ar, prix, stock in produits:
+            nom_affiche = get_display_name(nom, nom_ar)
+            composition_text = get_text("list_separator").join(compositions.get(prod_id, []))
+            self.tree.insert("", "end", iid=prod_id, values=(composition_text, stock, int(prix or 0), nom_affiche))
 
     def on_item_select(self, event=None):
         selection = self.tree.selection()
@@ -273,9 +285,10 @@ class ProduitsPanel(ctk.CTkFrame):
         self.nom_var.set(p[1])
         self.prix_achat_var.set(p[2] or "")
         self.prix_vente_var.set(p[3] or "")
+        self.nom_ar_var.set(p[11] or "")
 
-        cat_name = execute_query("SELECT nom FROM categories WHERE id=?", (p[5],), fetch='one')
-        if cat_name: self.categorie_var.set(cat_name[0])
+        cat_row = execute_query("SELECT nom, nom_ar FROM categories WHERE id=?", (p[5],), fetch='one')
+        if cat_row: self.categorie_var.set(get_display_name(cat_row[0], cat_row[1]))
 
         self.type_var.set(self.type_reverse_map.get(p[6], ""))
         self.origine_var.set(self.origine_reverse_map.get(p[7], ""))
@@ -297,15 +310,19 @@ class ProduitsPanel(ctk.CTkFrame):
 
         self.afficher_photo()
 
+        # La liste doit servir à choisir un produit à modifier/supprimer, pas
+        # seulement à le consulter : la sélection (clic ou double-clic) bascule
+        # directement sur le formulaire déjà rempli, prêt à éditer.
+        self.show_produits_tab("form")
+
     def _get_form_data(self):
         data = {}
         data['nom'] = self.nom_var.get().strip()
+        data['nom_ar'] = self.nom_ar_var.get().strip()
         data['prix_vente'] = self.prix_vente_var.get().strip() or '0'
         data['prix_achat'] = self.prix_achat_var.get().strip() or '0'
 
-        cat_name = self.categorie_var.get()
-        cat_res = execute_query("SELECT id FROM categories WHERE nom=?", (cat_name,), fetch='one')
-        data['categorie_id'] = cat_res[0] if cat_res else None
+        data['categorie_id'] = self.categories_id_map.get(self.categorie_var.get())
 
         data['type_db'] = self.type_display_map.get(self.type_var.get())
         data['origine_db'] = self.origine_display_map.get(self.origine_var.get())
@@ -374,8 +391,8 @@ class ProduitsPanel(ctk.CTkFrame):
     def ajouter_produit(self):
         data = self._get_form_data()
         if not data['nom']: messagebox.showwarning(get_text("warning"), get_text("name_required_warning"), parent=self); return
-        query = "INSERT INTO produits (nom, prix, prix_achat, categorie_id, origine, type, mode_gestion, photo_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-        params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path)
+        query = "INSERT INTO produits (nom, nom_ar, prix, prix_achat, categorie_id, origine, type, mode_gestion, photo_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        params = (data['nom'], data['nom_ar'] or None, data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path)
         if self._save_product(query, params):
             messagebox.showinfo(get_text("success"), get_text("product_added_success"), parent=self)
             self.charger_donnees_initiales()
@@ -385,8 +402,8 @@ class ProduitsPanel(ctk.CTkFrame):
         if not self.selected_produit_id: messagebox.showwarning(get_text("warning"), get_text("select_product_to_edit_warning"), parent=self); return
         data = self._get_form_data()
         if not data['nom']: messagebox.showwarning(get_text("warning"), get_text("name_required_warning"), parent=self); return
-        query = "UPDATE produits SET nom=?, prix=?, prix_achat=?, categorie_id=?, origine=?, type=?, mode_gestion=?, photo_path=? WHERE id=?"
-        params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path, self.selected_produit_id)
+        query = "UPDATE produits SET nom=?, nom_ar=?, prix=?, prix_achat=?, categorie_id=?, origine=?, type=?, mode_gestion=?, photo_path=? WHERE id=?"
+        params = (data['nom'], data['nom_ar'] or None, data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path, self.selected_produit_id)
         if self._save_product(query, params):
             messagebox.showinfo(get_text("success"), get_text("product_edited_success"), parent=self)
             self.charger_donnees_initiales()
@@ -398,7 +415,7 @@ class ProduitsPanel(ctk.CTkFrame):
             if self.tree.selection(): self.tree.selection_remove(self.tree.selection()[0])
 
         self.photo_path = None
-        self.nom_var.set(""); self.prix_vente_var.set(""); self.prix_achat_var.set("")
+        self.nom_var.set(""); self.nom_ar_var.set(""); self.prix_vente_var.set(""); self.prix_achat_var.set("")
         self.categorie_var.set(""); self.type_var.set(""); self.origine_var.set("")
         self.mode_gestion_var.set("")
         for i in range(MAX_INGREDIENTS):
@@ -439,6 +456,6 @@ class ProduitsPanel(ctk.CTkFrame):
         GestionCategoriesWindow(self)
 
     def charger_categories(self):
-        rows = execute_query("SELECT nom FROM categories ORDER BY nom ASC", fetch='all')
-        categories_list = [row[0] for row in rows] if rows else []
-        self.categorie_combo['values'] = categories_list
+        rows = execute_query("SELECT id, nom, nom_ar FROM categories ORDER BY nom ASC", fetch='all') or []
+        self.categories_id_map = {get_display_name(nom, nom_ar): cat_id for cat_id, nom, nom_ar in rows}
+        self.categorie_combo['values'] = list(self.categories_id_map.keys())

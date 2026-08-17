@@ -4,7 +4,7 @@
 import tkinter as tk
 import customtkinter as ctk
 from tkinter import ttk, messagebox
-from translations import get_text
+from translations import get_text, get_display_name
 from ..components.base_toplevel import DynamicToplevel
 from utils import format_currency
 from database.db_manager import execute_query
@@ -35,19 +35,20 @@ class InvendusWindow(DynamicToplevel):
         scrollable_frame = ctk.CTkScrollableFrame(self, fg_color=WHITE, corner_radius=12, border_width=1, border_color=BORDER)
         scrollable_frame.pack(pady=10, padx=20, fill="both", expand=True)
 
-        query = "SELECT id, nom, prix_achat, stock FROM produits WHERE mode_gestion = 'quotidien' ORDER BY nom"
+        query = "SELECT id, nom, nom_ar, prix_achat, stock FROM produits WHERE mode_gestion = 'quotidien' ORDER BY nom"
         produits_invendus = execute_query(query, fetch='all') or []
         if not produits_invendus:
             ctk.CTkLabel(scrollable_frame, text=get_text("no_daily_products"), font=font(19), text_color=TEXT_SECONDARY).pack(pady=50)
         else:
-            for prod_id, nom, prix_achat, stock in produits_invendus:
+            for prod_id, nom, nom_ar, prix_achat, stock in produits_invendus:
+                nom_affiche = get_display_name(nom, nom_ar)
                 row_frame = ctk.CTkFrame(scrollable_frame, fg_color="transparent")
                 row_frame.pack(fill="x", pady=5, padx=10)
-                ctk.CTkLabel(row_frame, text=nom, font=font(19), text_color=TEXT_PRIMARY).pack(side="right", padx=10)
+                ctk.CTkLabel(row_frame, text=nom_affiche, font=font(19), text_color=TEXT_PRIMARY).pack(side="right", padx=10)
                 entry = ctk.CTkEntry(row_frame, font=font(19), height=40, width=100, justify="center", corner_radius=8, border_color=BORDER, fg_color=WHITE, text_color=TEXT_PRIMARY)
                 entry.insert(0, str(int(stock or 0)))
                 entry.pack(side="left", padx=10)
-                self.entries[prod_id] = {'entry': entry, 'prix_achat': prix_achat, 'nom': nom}
+                self.entries[prod_id] = {'entry': entry, 'prix_achat': prix_achat, 'nom': nom_affiche}
 
         btn_frame = ctk.CTkFrame(self, fg_color="transparent")
         btn_frame.pack(pady=20, padx=40, fill="x")
