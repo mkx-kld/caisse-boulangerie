@@ -2,7 +2,7 @@
 
 import tkinter as tk
 import customtkinter as ctk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from datetime import date, datetime
 from database.db_manager import execute_query
 from tkcalendar import Calendar # Librairie pour le calendrier
@@ -12,6 +12,7 @@ from services.partner_service import PartnerService
 from utils import format_currency
 from ..dialogs.credit_dialogs import CreateOrEditPrivateClientDialog, RecordPaymentDialog, AddSaleToCreditDialog
 from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, SELECTION_BG, font
+from ..components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 class CreditManagementFrame(ctk.CTkFrame):
     def __init__(self, parent, controller):
@@ -203,17 +204,32 @@ class CreditManagementFrame(ctk.CTkFrame):
         elif self.selected_partner_id is not None:
             self._highlight_selected_row()
 
+    # Un nom de client long ne doit jamais pousser le montant hors du cadre :
+    # le montant (et le type) gardent une largeur FIXE (weight=0, donc jamais
+    # écrasée par le reste), seul le nom absorbe l'espace restant et se
+    # tronque avec "…". IMPORTANT : le label du nom n'a PAS de largeur fixe
+    # imposée — avec anchor="e", un CTkLabel dont le texte dépasse une
+    # largeur fixe se met à clipper le DÉBUT du texte (le canvas interne
+    # n'affiche que la portion collée au bord droit), ce qui coupait "Restaurant"
+    # en "estaurant…" au lieu de tronquer proprement à la fin. En laissant le
+    # label s'auto-dimensionner sur une chaîne déjà courte, aucun clipping
+    # supplémentaire ne peut se produire.
+    _NAME_MAX_CHARS = 12
+
     def _create_client_row(self, index, client_id, nom, p_type, solde):
         row = ctk.CTkFrame(self.client_list_scroll, fg_color=WHITE, corner_radius=8, border_width=0)
         row.grid(row=index * 2, column=0, sticky="ew", pady=(0, 0))
-        row.columnconfigure(0, weight=1)
+        row.columnconfigure(0, weight=0)
+        row.columnconfigure(1, weight=0)
+        row.columnconfigure(2, weight=1)
 
         amount_color = SUCCESS if solde > 0 else (DANGER if solde < 0 else TEXT_SECONDARY)
         type_affiche = self.type_reverse_map.get(p_type, p_type)
+        nom_affiche = nom if len(nom) <= self._NAME_MAX_CHARS else nom[:self._NAME_MAX_CHARS].rstrip() + "…"
 
-        ctk.CTkLabel(row, text=format_currency(solde), font=font(17, "bold"), text_color=amount_color, anchor="w").grid(row=0, column=0, sticky="w", padx=12, pady=10)
-        ctk.CTkLabel(row, text=type_affiche, font=font(13), text_color=TEXT_SECONDARY, anchor="center").grid(row=0, column=1, padx=6, pady=10)
-        ctk.CTkLabel(row, text=nom, font=font(17, "bold"), text_color=TEXT_PRIMARY, anchor="e").grid(row=0, column=2, sticky="e", padx=12, pady=10)
+        ctk.CTkLabel(row, text=format_currency(solde), font=font(17, "bold"), text_color=amount_color, anchor="w", width=100).grid(row=0, column=0, sticky="w", padx=12, pady=10)
+        ctk.CTkLabel(row, text=type_affiche, font=font(13), text_color=TEXT_SECONDARY, anchor="center", width=70).grid(row=0, column=1, padx=6, pady=10)
+        ctk.CTkLabel(row, text=nom_affiche, font=font(17, "bold"), text_color=TEXT_PRIMARY, anchor="e").grid(row=0, column=2, sticky="e", padx=12, pady=10)
 
         for widget in (row,) + tuple(row.winfo_children()):
             widget.bind("<Button-1>", lambda e, cid=client_id: self._on_client_row_click(cid))
@@ -318,10 +334,10 @@ class CreditManagementFrame(ctk.CTkFrame):
 
     def delete_private_client(self):
         if not self.selected_partner_id or self.selected_partner_type != 'client_particulier': return
-        if messagebox.askyesno(get_text("confirm_delete_title"), get_text("item_delete_confirm"), parent=self):
+        if ask_yes_no(get_text("confirm_delete_title"), get_text("item_delete_confirm"), parent=self):
             success, message = self.partner_service.delete_private_client(self.selected_partner_id)
-            if success: messagebox.showinfo(get_text("success"), message, parent=self); self.load_clients()
-            else: messagebox.showerror(get_text("error"), message, parent=self)
+            if success: show_info(get_text("success"), message, parent=self); self.load_clients()
+            else: show_error(get_text("error"), message, parent=self)
 
     def add_sale_to_client(self):
         if not self.selected_partner_id: return

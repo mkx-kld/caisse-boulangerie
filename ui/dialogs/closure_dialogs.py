@@ -3,7 +3,7 @@
 
 import tkinter as tk
 import customtkinter as ctk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from translations import get_text, get_display_name
 from ..components.base_toplevel import DynamicToplevel
 from utils import format_currency
@@ -12,6 +12,7 @@ from ..theme import (
     BG_PAGE, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY,
     BORDER, SUCCESS, DANGER, TOTAL_BANNER, font,
 )
+from ..components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 class DemandeClotureWindow(DynamicToplevel):
     """Fenêtre pour choisir le type de clôture (service ou journée)."""
@@ -67,7 +68,7 @@ class InvendusWindow(DynamicToplevel):
                     resultat.append({'id': prod_id, 'nom': data['nom'], 'qte': qte_restante, 'cout_perte': qte_restante * (data['prix_achat'] or 0)})
             self.on_ok(resultat)
         except ValueError:
-            messagebox.showerror(get_text("error"), get_text("invalid_quantity_warning"), parent=self)
+            show_error(get_text("error"), get_text("invalid_quantity_warning"), parent=self)
 
 class RapportClotureWindow(DynamicToplevel):
     """Fenêtre affichant le rapport de clôture."""

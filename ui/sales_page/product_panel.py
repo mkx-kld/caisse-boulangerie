@@ -248,6 +248,8 @@ class ProductPanel(ctk.CTkFrame):
             # qu'à l'affichage dans la suite du flux (calculatrice, panier).
             command = lambda n=nom, na=nom_affiche_complet, p=int(prix): self.on_product_select({'nom': n, 'nom_affiche': na, 'prix': p})
 
+            clickable_widgets = [card]
+
             if photo_image is not None:
                 img_button = ctk.CTkButton(
                     card, image=photo_image, text="", fg_color=WHITE, hover_color=BORDER,
@@ -267,6 +269,10 @@ class ProductPanel(ctk.CTkFrame):
                     command=command,
                 )
                 img_button.place(relx=0.5, rely=0.5, anchor="center")
+                # La pastille ronde ne couvre pas tout le cadre réservé à
+                # l'image : la marge autour d'elle doit rester cliquable elle
+                # aussi, sinon une bonne partie de la carte reste une zone morte.
+                clickable_widgets.append(placeholder_wrap)
 
             # Retour visuel au clic : la bordure de la carte s'allume en
             # caramel pendant l'appui, pour que le vendeur voie clairement
@@ -280,15 +286,26 @@ class ProductPanel(ctk.CTkFrame):
             name_zone = ctk.CTkFrame(card, fg_color="transparent", width=CARD_WIDTH - 12, height=NAME_ZONE_HEIGHT)
             name_zone.pack(pady=(0, 0))
             name_zone.pack_propagate(False)
-            ctk.CTkLabel(
+            name_label = ctk.CTkLabel(
                 name_zone, text=nom_affiche, font=font(14, "bold"), text_color=TEXT_PRIMARY,
                 fg_color="transparent", wraplength=CARD_WIDTH - 16, justify="center",
-            ).pack(expand=True)
+            )
+            name_label.pack(expand=True)
+            clickable_widgets.extend([name_zone, name_label])
 
-            ctk.CTkLabel(
+            price_label = ctk.CTkLabel(
                 card, text=format_currency(prix), font=font(14, "bold"),
                 text_color=ACCENT_DARK, fg_color="transparent",
-            ).pack(pady=(0, 6))
+            )
+            price_label.pack(pady=(0, 6))
+            clickable_widgets.append(price_label)
+
+            # Toute la carte doit être touchable, pas seulement le petit logo :
+            # même clic (sélection du produit) + même effet visuel (bordure
+            # qui s'allume) sur le cadre, le nom, le prix et la marge autour
+            # de la pastille — plus aucune zone morte sur la carte.
+            for widget in clickable_widgets:
+                widget.bind("<Button-1>", lambda e, cmd=command, c=card: (cmd(), self._flash_card(c)))
 
         self._relayout_cards()
 

@@ -3,7 +3,7 @@
 
 import tkinter as tk
 import customtkinter as ctk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import ttk, filedialog
 import os
 from PIL import Image, ImageOps
 from datetime import datetime
@@ -12,6 +12,7 @@ from database.db_manager import execute_query
 from ui.components.app_dialogs import EmployeDetailsWindow # sera déplacé dans employee_dialogs
 from translations import get_text
 from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, ACCENT, SELECTION_BG, font
+from ..components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 class EmployesPanel(ctk.CTkFrame):
     def __init__(self, parent, controller):
@@ -165,46 +166,46 @@ class EmployesPanel(ctk.CTkFrame):
     def ajouter_employe(self):
         nom = self.nom_var.get(); poste = self.poste_var.get(); salaire_str = self.salaire_var.get(); date_cert = self.certificat_var.get()
         if not nom or not poste or not salaire_str:
-            messagebox.showerror(get_text("error"), get_text("name_pos_salary_required"), parent=self); return
+            show_error(get_text("error"), get_text("name_pos_salary_required"), parent=self); return
         if execute_query("SELECT id FROM employes WHERE nom = ?", (nom,), fetch='one'):
-            messagebox.showerror(get_text("error"), get_text("employee_name_exists"), parent=self); return
+            show_error(get_text("error"), get_text("employee_name_exists"), parent=self); return
         try:
             salaire = float(salaire_str)
         except ValueError:
-            messagebox.showerror(get_text("error"), get_text("salary_must_be_number"), parent=self); return
+            show_error(get_text("error"), get_text("salary_must_be_number"), parent=self); return
         query = "INSERT INTO employes (nom, poste, salaire, photo_path, date_embauche, date_certificat) VALUES (?, ?, ?, ?, ?, ?)"
         params = (nom, poste, salaire, self.photo_path, datetime.now().strftime('%Y-%m-%d'), date_cert)
         execute_query(query, params)
-        messagebox.showinfo(get_text("success"), get_text("employee_added_success"), parent=self)
+        show_info(get_text("success"), get_text("employee_added_success"), parent=self)
         self.charger_employes(); self.vider_champs()
 
 
     def modifier_employe(self):
         selection = self.tree.selection()
         if not selection:
-            messagebox.showwarning(get_text("warning"), get_text("select_employee_to_edit"), parent=self); return
+            show_warning(get_text("warning"), get_text("select_employee_to_edit"), parent=self); return
         selected_id = selection[0]
         nom = self.nom_var.get(); poste = self.poste_var.get(); salaire_str = self.salaire_var.get(); date_cert = self.certificat_var.get()
         if not nom or not poste or not salaire_str:
-            messagebox.showerror(get_text("error"), get_text("name_pos_salary_required"), parent=self); return
+            show_error(get_text("error"), get_text("name_pos_salary_required"), parent=self); return
         if execute_query("SELECT id FROM employes WHERE nom = ? AND id != ?", (nom, selected_id), fetch='one'):
-            messagebox.showerror(get_text("error"), get_text("other_employee_name_exists"), parent=self); return
+            show_error(get_text("error"), get_text("other_employee_name_exists"), parent=self); return
         try:
             salaire = float(salaire_str)
         except ValueError:
-            messagebox.showerror(get_text("error"), get_text("salary_must_be_number"), parent=self); return
+            show_error(get_text("error"), get_text("salary_must_be_number"), parent=self); return
         query = "UPDATE employes SET nom=?, poste=?, salaire=?, photo_path=?, date_certificat=? WHERE id=?"
         execute_query(query, (nom, poste, salaire, self.photo_path, date_cert, selected_id))
-        messagebox.showinfo(get_text("success"), get_text("employee_edited_success"), parent=self)
+        show_info(get_text("success"), get_text("employee_edited_success"), parent=self)
         self.charger_employes(); self.vider_champs()
 
 
     def supprimer_employe(self):
         selection = self.tree.selection()
         if not selection:
-            messagebox.showwarning(get_text("warning"), get_text("select_employee_to_delete"), parent=self); return
+            show_warning(get_text("warning"), get_text("select_employee_to_delete"), parent=self); return
         selected_id = selection[0]
-        if not messagebox.askyesno(get_text("confirm_delete_title"), get_text("employee_delete_confirm"), parent=self): return
+        if not ask_yes_no(get_text("confirm_delete_title"), get_text("employee_delete_confirm"), parent=self): return
         execute_query("DELETE FROM employes WHERE id=?", (selected_id,))
-        messagebox.showinfo(get_text("success"), get_text("employee_deleted_success"), parent=self)
+        show_info(get_text("success"), get_text("employee_deleted_success"), parent=self)
         self.charger_employes(); self.vider_champs()

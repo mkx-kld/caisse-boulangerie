@@ -3,7 +3,7 @@
 
 import tkinter as tk
 import customtkinter as ctk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from datetime import datetime
 import os
 from PIL import Image, ImageOps
@@ -21,6 +21,7 @@ from ..theme import (
     BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY,
     BORDER, SUCCESS, DANGER, CREAM_TEXT, font,
 )
+from .message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 
 # --- NOUVELLE FENÊTRE: Transformation de Stock ---
@@ -93,18 +94,18 @@ class TransformationStockWindow(DynamicToplevel):
 
         # --- Validation des entrées ---
         if not all([source_name, dest_name, qte_str]):
-            messagebox.showwarning(get_text("empty_fields_title"), get_text("fill_all_fields_warning"), parent=self)
+            show_warning(get_text("empty_fields_title"), get_text("fill_all_fields_warning"), parent=self)
             return
 
         if source_name == dest_name:
-            messagebox.showerror(get_text("error"), get_text("cannot_transfer_to_self_error"), parent=self)
+            show_error(get_text("error"), get_text("cannot_transfer_to_self_error"), parent=self)
             return
 
         try:
             quantite = int(qte_str)
             if quantite <= 0: raise ValueError
         except ValueError:
-            messagebox.showerror(get_text("error"), get_text("invalid_quantity_warning"), parent=self)
+            show_error(get_text("error"), get_text("invalid_quantity_warning"), parent=self)
             return
 
         source_id = self.stock_products_map.get(source_name)
@@ -113,11 +114,11 @@ class TransformationStockWindow(DynamicToplevel):
         # --- Vérification du stock disponible ---
         current_stock_res = execute_query("SELECT stock FROM produits WHERE id = ?", (source_id,), fetch='one')
         if not current_stock_res or current_stock_res[0] < quantite:
-            messagebox.showerror(get_text("insufficient_stock_title"), get_text("insufficient_stock_for_transfer_error").format(product=source_name), parent=self)
+            show_error(get_text("insufficient_stock_title"), get_text("insufficient_stock_for_transfer_error").format(product=source_name), parent=self)
             return
 
         # --- Exécution des requêtes ---
-        if messagebox.askyesno(get_text("confirm_transfer_title"), get_text("confirm_transfer_message").format(qte=quantite, source=source_name, dest=dest_name), parent=self):
+        if ask_yes_no(get_text("confirm_transfer_title"), get_text("confirm_transfer_message").format(qte=quantite, source=source_name, dest=dest_name), parent=self):
             user_id = self.main_controller.user_id
             date_trans = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             try:
@@ -133,10 +134,10 @@ class TransformationStockWindow(DynamicToplevel):
                     )
             except Exception as e:
                 print(f"Erreur lors de la transformation de stock: {e}")
-                messagebox.showerror(get_text("error"), get_text("transfer_error"), parent=self)
+                show_error(get_text("error"), get_text("transfer_error"), parent=self)
                 return
 
-            messagebox.showinfo(get_text("success"), get_text("transfer_success"), parent=self)
+            show_info(get_text("success"), get_text("transfer_success"), parent=self)
             self.parent.charger_donnees_page() # Rafraîchir le panneau parent
             self.destroy()
 
@@ -308,30 +309,30 @@ class GestionCategoriesWindow(DynamicToplevel):
     def ajouter(self):
         nouveau_nom = self.entry_var.get().strip()
         nouveau_nom_ar = self.entry_ar_var.get().strip()
-        if not nouveau_nom: messagebox.showwarning(get_text("warning"), get_text("category_name_empty_error"), parent=self); return
-        if execute_query("SELECT id FROM categories WHERE nom = ?", (nouveau_nom,), fetch='one'): messagebox.showerror(get_text("error"), get_text("category_already_exists_error"), parent=self); return
+        if not nouveau_nom: show_warning(get_text("warning"), get_text("category_name_empty_error"), parent=self); return
+        if execute_query("SELECT id FROM categories WHERE nom = ?", (nouveau_nom,), fetch='one'): show_error(get_text("error"), get_text("category_already_exists_error"), parent=self); return
         execute_query("INSERT INTO categories (nom, nom_ar) VALUES (?, ?)", (nouveau_nom, nouveau_nom_ar or None))
         self.charger_categories()
         self.entry_var.set(""); self.entry_ar_var.set("")
 
     def renommer(self):
         selection = self.listbox.curselection()
-        if not selection: messagebox.showwarning(get_text("warning"), get_text("select_category_to_edit_warning"), parent=self); return
+        if not selection: show_warning(get_text("warning"), get_text("select_category_to_edit_warning"), parent=self); return
         ancien_nom, _ = self.categories_data[selection[0]]
         nouveau_nom = self.entry_var.get().strip()
         nouveau_nom_ar = self.entry_ar_var.get().strip()
-        if not nouveau_nom: messagebox.showwarning(get_text("warning"), get_text("category_name_empty_error"), parent=self); return
-        if nouveau_nom != ancien_nom and execute_query("SELECT id FROM categories WHERE nom = ?", (nouveau_nom,), fetch='one'): messagebox.showerror(get_text("error"), get_text("category_name_used_error"), parent=self); return
+        if not nouveau_nom: show_warning(get_text("warning"), get_text("category_name_empty_error"), parent=self); return
+        if nouveau_nom != ancien_nom and execute_query("SELECT id FROM categories WHERE nom = ?", (nouveau_nom,), fetch='one'): show_error(get_text("error"), get_text("category_name_used_error"), parent=self); return
         execute_query("UPDATE categories SET nom = ?, nom_ar = ? WHERE nom = ?", (nouveau_nom, nouveau_nom_ar or None, ancien_nom))
         self.charger_categories()
         self.entry_var.set(""); self.entry_ar_var.set("")
 
     def supprimer(self):
         selection = self.listbox.curselection()
-        if not selection: messagebox.showwarning(get_text("warning"), get_text("select_category_to_delete_warning"), parent=self); return
+        if not selection: show_warning(get_text("warning"), get_text("select_category_to_delete_warning"), parent=self); return
         nom_a_supprimer, _ = self.categories_data[selection[0]]
         nom_affiche = self.listbox.get(selection[0])
-        if messagebox.askyesno(get_text("confirm_delete_title"), get_text("delete_category_confirm").format(name=nom_affiche), parent=self):
+        if ask_yes_no(get_text("confirm_delete_title"), get_text("delete_category_confirm").format(name=nom_affiche), parent=self):
             execute_query("DELETE FROM categories WHERE nom = ?", (nom_a_supprimer,))
             self.charger_categories()
             self.entry_var.set(""); self.entry_ar_var.set("")
@@ -423,11 +424,11 @@ class VenteCreditWindow(DynamicToplevel):
 
     def ajouter_au_panier(self):
         nom = self.combo_produits.get(); qte_str = self.qte_entry.get(); prix_str = self.prix_entry.get()
-        if not all([nom, qte_str, prix_str]): messagebox.showerror(get_text("error"), get_text("fill_all_fields_warning"), parent=self); return
+        if not all([nom, qte_str, prix_str]): show_error(get_text("error"), get_text("fill_all_fields_warning"), parent=self); return
         try:
             qte = int(qte_str); prix = float(prix_str)
             if qte <= 0 or prix < 0: raise ValueError
-        except ValueError: messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self); return
+        except ValueError: show_error(get_text("error"), get_text("invalid_amount_warning"), parent=self); return
         produit_id = self.produits_map[nom]['id']
         total_ligne = qte * prix
         self.panier.append({'id': produit_id, 'nom': nom, 'qte': qte, 'prix': prix, 'total': total_ligne})
@@ -435,24 +436,24 @@ class VenteCreditWindow(DynamicToplevel):
         self.combo_produits.set(''); self.qte_entry.delete(0, tk.END); self.prix_entry.delete(0, tk.END)
 
     def valider_operation(self):
-        if not self.panier: messagebox.showwarning(get_text("warning"), get_text("list_empty_warning"), parent=self); return
+        if not self.panier: show_warning(get_text("warning"), get_text("list_empty_warning"), parent=self); return
         montant_total = sum(item['total'] for item in self.panier)
         date_operation = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
         if self.partenaire['type'] == 'client_pro':
             confirm_msg = get_text("confirm_delivery_message").format(amount=montant_total)
-            if not messagebox.askyesno(get_text("confirm"), confirm_msg, parent=self): return
+            if not ask_yes_no(get_text("confirm"), confirm_msg, parent=self): return
             # Réutilise la même logique atomique et compatible produits composés
             # que le reste de l'application (une seule source de vérité pour le stock).
             user_id = self.parent.main_controller.user_id
             success, message = PartnerService.add_credit_sale(self.partenaire['id'], self.panier, user_id)
             if not success:
-                messagebox.showerror(get_text("error"), message, parent=self)
+                show_error(get_text("error"), message, parent=self)
                 return
-            messagebox.showinfo(get_text("success"), get_text("delivery_success_message"), parent=self)
+            show_info(get_text("success"), get_text("delivery_success_message"), parent=self)
         else: # Achat
             confirm_msg = get_text("confirm_purchase_message").format(amount=f"{montant_total:.2f} {get_text('currency_symbol')}")
-            if not messagebox.askyesno(get_text("confirm_purchase_title"), confirm_msg, parent=self): return
+            if not ask_yes_no(get_text("confirm_purchase_title"), confirm_msg, parent=self): return
             user_id = self.parent.main_controller.user_id
             try:
                 with transaction() as cur:
@@ -465,9 +466,9 @@ class VenteCreditWindow(DynamicToplevel):
                     cur.execute("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (montant_total, self.partenaire['id']))
             except Exception as e:
                 print(f"Erreur lors de l'enregistrement de l'achat fournisseur: {e}")
-                messagebox.showerror(get_text("error"), get_text("purchase_record_error"), parent=self)
+                show_error(get_text("error"), get_text("purchase_record_error"), parent=self)
                 return
-            messagebox.showinfo(get_text("success"), get_text("purchase_record_success"), parent=self)
+            show_info(get_text("success"), get_text("purchase_record_success"), parent=self)
 
         if self.on_success_callback:
             self.on_success_callback()
@@ -612,6 +613,6 @@ class GererTarifsPartenaireWindow(DynamicToplevel):
                 prix_special = float(prix_special_str)
                 execute_query("INSERT OR REPLACE INTO partenaire_prix (partenaire_id, produit_id, prix_special) VALUES (?, ?, ?)", (self.partenaire_id, produit_id, prix_special))
             except ValueError:
-                messagebox.showwarning(get_text("warning"), get_text("invalid_price_warning"), parent=self)
-        messagebox.showinfo(get_text("success"), get_text("save_prices_success"), parent=self)
+                show_warning(get_text("warning"), get_text("invalid_price_warning"), parent=self)
+        show_info(get_text("success"), get_text("save_prices_success"), parent=self)
         self.destroy()

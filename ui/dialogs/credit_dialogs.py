@@ -3,7 +3,7 @@
 
 import tkinter as tk
 import customtkinter as ctk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from database.db_manager import execute_query, get_prix_pour_partenaire
 from translations import get_text
 from services.partner_service import PartnerService
@@ -11,6 +11,7 @@ from ..components.base_toplevel import DynamicToplevel
 from ..components.input_popups import KeyboardPopup, CalculatorPopup
 from utils import format_currency
 from ..theme import WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, font
+from ..components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 class CreateOrEditPrivateClientDialog(DynamicToplevel):
     def __init__(self, parent, client_info=None):
@@ -58,7 +59,7 @@ class CreateOrEditPrivateClientDialog(DynamicToplevel):
         nom = self.nom_var.get().strip()
         tel = self.tel_var.get().strip()
         if not nom:
-            messagebox.showwarning(get_text("warning"), get_text("partner_name_required"), parent=self)
+            show_warning(get_text("warning"), get_text("partner_name_required"), parent=self)
             return
 
         if self.client_info:
@@ -67,10 +68,10 @@ class CreateOrEditPrivateClientDialog(DynamicToplevel):
             success, message = self.partner_service.create_private_client(nom, tel)
 
         if success:
-            messagebox.showinfo(get_text("success"), message, parent=self)
+            show_info(get_text("success"), message, parent=self)
             self.on_ok(True)
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            show_error(get_text("error"), message, parent=self)
 
 
 class AddSaleToCreditDialog(DynamicToplevel):
@@ -150,15 +151,15 @@ class AddSaleToCreditDialog(DynamicToplevel):
 
     def validate_sale(self):
         if not self.panier:
-            messagebox.showwarning(get_text("warning"), get_text("cart_empty_warning"), parent=self)
+            show_warning(get_text("warning"), get_text("cart_empty_warning"), parent=self)
             return
 
         success, message = self.partner_service.add_credit_sale(self.partner_info['id'], self.panier, self.controller.user_id)
         if success:
-            messagebox.showinfo(get_text("success"), message, parent=self)
+            show_info(get_text("success"), message, parent=self)
             self.on_ok(True)
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            show_error(get_text("error"), message, parent=self)
 
 
 class RecordPaymentDialog(DynamicToplevel):
@@ -191,20 +192,20 @@ class RecordPaymentDialog(DynamicToplevel):
         user_id = self.controller.user_id
         montant_str = self.montant_var.get()
         if not montant_str:
-            messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self)
+            show_error(get_text("error"), get_text("invalid_amount_warning"), parent=self)
             return
 
         try:
             montant = float(montant_str)
             if montant <= 0: raise ValueError
         except (ValueError, TypeError):
-            messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self)
+            show_error(get_text("error"), get_text("invalid_amount_warning"), parent=self)
             return
 
         success, message = self.partner_service.record_payment(self.partenaire_id, montant, user_id)
 
         if success:
-            messagebox.showinfo(get_text("success"), message, parent=self)
+            show_info(get_text("success"), message, parent=self)
             self.on_ok(True) # Succès
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            show_error(get_text("error"), message, parent=self)

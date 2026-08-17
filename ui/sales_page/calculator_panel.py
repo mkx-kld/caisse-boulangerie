@@ -2,10 +2,10 @@
 # Rôle: Affiche la calculatrice pour la quantité, le total, et les boutons de validation/annulation de vente.
 
 import customtkinter as ctk
-from tkinter import messagebox
 from translations import get_text
 from utils import format_currency
 from ..theme import WHITE, ACCENT, ACCENT_DARK, TOTAL_BANNER, CREAM_TEXT, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, font
+from ..components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 
 class CalculatorPanel(ctk.CTkFrame):
@@ -105,10 +105,10 @@ class CalculatorPanel(ctk.CTkFrame):
         """Valide la quantité et notifie le parent pour ajouter au panier."""
         qte_str = self.entry_calc.get()
         if not self.produit_selectionne:
-            messagebox.showwarning(get_text("warning"), get_text("select_product_warning"), parent=self)
+            show_warning(get_text("warning"), get_text("select_product_warning"), parent=self)
             return
         if not qte_str.isdigit() or int(qte_str) <= 0:
-            messagebox.showwarning(get_text("warning"), get_text("invalid_quantity_warning"), parent=self)
+            show_warning(get_text("warning"), get_text("invalid_quantity_warning"), parent=self)
             return
 
         # Notifie le parent via le callback

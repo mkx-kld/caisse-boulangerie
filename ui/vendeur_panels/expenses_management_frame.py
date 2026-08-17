@@ -1,11 +1,11 @@
 # Fichier: ui/vendeur_panels/expenses_management_frame.py
 
 import customtkinter as ctk
-from tkinter import messagebox
 from translations import get_text
 from services.expense_service import ExpenseService
 from services.partner_service import PartnerService
 from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, SELECTION_BG, font
+from ..components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 ENTRY_WIDTH = 340
 ENTRY_HEIGHT = 48
@@ -138,7 +138,7 @@ class ExpensesManagementFrame(ctk.CTkFrame):
         user_id = self.main_controller.user_id
 
         if not selected_name or not price_str or not quantity_str:
-            messagebox.showwarning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self)
+            show_warning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self)
             return
 
         try:
@@ -147,7 +147,7 @@ class ExpensesManagementFrame(ctk.CTkFrame):
             if price <= 0 or quantity <= 0:
                 raise ValueError
         except ValueError:
-            messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self)
+            show_error(get_text("error"), get_text("invalid_amount_warning"), parent=self)
             return
 
         product_id = next((p[0] for p in self.consumable_products if p[1] == selected_name), None)
@@ -156,13 +156,13 @@ class ExpensesManagementFrame(ctk.CTkFrame):
 
         success, message = self.expense_service.record_product_purchase(product_id, quantity, price, None, user_id)
         if success:
-            messagebox.showinfo(get_text("success"), message, parent=self)
+            show_info(get_text("success"), message, parent=self)
             self.purchase_product_combo.set('')
             self.purchase_price_entry.delete(0, ctk.END)
             self.purchase_quantity_entry.delete(0, ctk.END)
             self.consumable_products = self.expense_service.get_consumable_products()
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            show_error(get_text("error"), message, parent=self)
 
     # --- Onglet 2: Paiement Fournisseur ---
     def create_supplier_payment_tab(self, tab):
@@ -196,18 +196,18 @@ class ExpensesManagementFrame(ctk.CTkFrame):
         user_id = self.main_controller.user_id
 
         if not selected_name or not amount_str:
-            messagebox.showwarning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self)
+            show_warning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self)
             return
 
         supplier_id = next((s[0] for s in self.resale_suppliers if s[1] == selected_name), None)
 
         success, message = self.partner_service.record_payment(supplier_id, amount_str, user_id)
         if success:
-            messagebox.showinfo(get_text("success"), message, parent=self)
+            show_info(get_text("success"), message, parent=self)
             self.supplier_combo.set('')
             self.supplier_amount_entry.delete(0, ctk.END)
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            show_error(get_text("error"), message, parent=self)
 
     # --- Onglet 3: Paiement Salaires ---
     def create_salary_tab(self, tab):
@@ -252,18 +252,18 @@ class ExpensesManagementFrame(ctk.CTkFrame):
         user_id = self.main_controller.user_id
 
         if not selected_name or not amount_str:
-            messagebox.showwarning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self)
+            show_warning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self)
             return
 
         employee_id = next((e[0] for e in self.employees if e[1] == selected_name), None)
 
         success, message = self.expense_service.record_salary_payment(employee_id, amount_str, user_id)
         if success:
-            messagebox.showinfo(get_text("success"), message, parent=self)
+            show_info(get_text("success"), message, parent=self)
             self.employee_combo.set('')
             self.salary_entry.delete(0, ctk.END)
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            show_error(get_text("error"), message, parent=self)
 
     # --- Onglet 4: Autre Dépense ---
     def create_other_expense_tab(self, tab):
@@ -288,16 +288,16 @@ class ExpensesManagementFrame(ctk.CTkFrame):
         user_id = self.main_controller.user_id
 
         if not description or not amount:
-            messagebox.showwarning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self)
+            show_warning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self)
             return
 
         success, message = self.expense_service.record_manual_expense(description, amount, user_id)
         if success:
-            messagebox.showinfo(get_text("success"), message, parent=self)
+            show_info(get_text("success"), message, parent=self)
             self.other_desc_entry.delete(0, ctk.END)
             self.other_amount_entry.delete(0, ctk.END)
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            show_error(get_text("error"), message, parent=self)
 
     def charger_donnees(self):
         """Recharge les données dynamiques si nécessaire (appelée par le parent)."""

@@ -3,7 +3,7 @@
 
 import tkinter as tk
 import customtkinter as ctk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from datetime import datetime
 from translations import get_text
 from database.db_manager import execute_query
@@ -16,6 +16,7 @@ from ..theme import (
     BG_PAGE, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY,
     BORDER, SUCCESS, DANGER, TOTAL_BANNER, CREAM_TEXT, SELECTION_BG, font,
 )
+from ..components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 class PartenairesPanel(ctk.CTkFrame):
     def __init__(self, parent, controller):
@@ -295,26 +296,26 @@ class PartenairesPanel(ctk.CTkFrame):
 
     def ajouter_partenaire(self):
         nom = self.nom_var.get(); tel = self.tel_var.get(); type_text = self.type_var.get(); mode_text = self.paiement_var.get()
-        if not nom or not type_text: messagebox.showerror(get_text("error"), get_text("partner_name_type_required"), parent=self); return
-        if execute_query("SELECT id FROM partenaires WHERE nom = ?", (nom,), fetch='one'): messagebox.showerror(get_text("error"), get_text("partner_name_exists"), parent=self); return
+        if not nom or not type_text: show_error(get_text("error"), get_text("partner_name_type_required"), parent=self); return
+        if execute_query("SELECT id FROM partenaires WHERE nom = ?", (nom,), fetch='one'): show_error(get_text("error"), get_text("partner_name_exists"), parent=self); return
         query = "INSERT INTO partenaires (nom, telephone, type_partenaire, mode_paiement) VALUES (?, ?, ?, ?)"
         execute_query(query, (nom, tel, self.type_map[type_text], self.paiement_map[mode_text]))
-        messagebox.showinfo(get_text("success"), get_text("partner_added_success"), parent=self)
+        show_info(get_text("success"), get_text("partner_added_success"), parent=self)
         self.charger_partenaires(); self.vider_champs()
 
     def modifier_partenaire(self):
-        if not self.selected_partenaire_id: messagebox.showwarning(get_text("warning"), get_text("select_partner_warning"), parent=self); return
+        if not self.selected_partenaire_id: show_warning(get_text("warning"), get_text("select_partner_warning"), parent=self); return
         nom = self.nom_var.get(); tel = self.tel_var.get(); type_text = self.type_var.get(); mode_text = self.paiement_var.get()
-        if not nom or not type_text: messagebox.showerror(get_text("error"), get_text("partner_name_type_required"), parent=self); return
-        if execute_query("SELECT id FROM partenaires WHERE nom = ? AND id != ?", (nom, self.selected_partenaire_id), fetch='one'): messagebox.showerror(get_text("error"), get_text("other_partner_name_exists"), parent=self); return
+        if not nom or not type_text: show_error(get_text("error"), get_text("partner_name_type_required"), parent=self); return
+        if execute_query("SELECT id FROM partenaires WHERE nom = ? AND id != ?", (nom, self.selected_partenaire_id), fetch='one'): show_error(get_text("error"), get_text("other_partner_name_exists"), parent=self); return
         query = "UPDATE partenaires SET nom=?, telephone=?, type_partenaire=?, mode_paiement=? WHERE id=?"
         execute_query(query, (nom, tel, self.type_map[type_text], self.paiement_map[mode_text], self.selected_partenaire_id))
-        messagebox.showinfo(get_text("success"), get_text("partner_edited_success"), parent=self)
+        show_info(get_text("success"), get_text("partner_edited_success"), parent=self)
         self.charger_partenaires(); self.vider_champs()
 
     def supprimer_partenaire(self):
-        if not self.selected_partenaire_id: messagebox.showwarning(get_text("warning"), get_text("select_partner_warning"), parent=self); return
-        if not messagebox.askyesno(get_text("confirm_delete_title"), get_text("delete_partner_confirm"), parent=self): return
+        if not self.selected_partenaire_id: show_warning(get_text("warning"), get_text("select_partner_warning"), parent=self); return
+        if not ask_yes_no(get_text("confirm_delete_title"), get_text("delete_partner_confirm"), parent=self): return
         execute_query("DELETE FROM partenaires WHERE id=?", (self.selected_partenaire_id,))
-        messagebox.showinfo(get_text("success"), get_text("partner_deleted_success"), parent=self)
+        show_info(get_text("success"), get_text("partner_deleted_success"), parent=self)
         self.charger_partenaires(); self.vider_champs()

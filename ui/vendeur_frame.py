@@ -2,7 +2,6 @@
 # Rôle: "Chef d'orchestre" qui assemble et coordonne les différents panneaux de la page de vente.
 
 import customtkinter as ctk
-from tkinter import messagebox
 from datetime import datetime
 
 from database.db_manager import execute_query, transaction
@@ -24,6 +23,7 @@ from .vendeur_panels.expenses_management_frame import ExpensesManagementFrame
 
 # Dialogues de clôture
 from .dialogs.closure_dialogs import DemandeClotureWindow, InvendusWindow, RapportClotureWindow
+from .components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 
 class VendeurFrame(ctk.CTkFrame):
@@ -186,24 +186,24 @@ class VendeurFrame(ctk.CTkFrame):
     def handle_confirm_sale(self):
         panier = self.cart_panel.get_cart_items()
         if not panier:
-            messagebox.showinfo(get_text("info"), get_text("cart_empty_info"), parent=self)
+            show_info(get_text("info"), get_text("cart_empty_info"), parent=self)
             return
 
         id_vendeur = self.main_controller.user_id
         if id_vendeur is None:
-            messagebox.showerror(get_text("error"), get_text("no_user_connected_error"), parent=self)
+            show_error(get_text("error"), get_text("no_user_connected_error"), parent=self)
             return
 
         vente_id = self.sales_service.record_sale(panier, id_vendeur)
         if vente_id:
-            messagebox.showinfo(get_text("success"), get_text("sale_success_message"), parent=self)
+            show_info(get_text("success"), get_text("sale_success_message"), parent=self)
             self.cart_panel.clear_cart()
         else:
-            messagebox.showerror(get_text("error"), get_text("sale_record_error"), parent=self)
+            show_error(get_text("error"), get_text("sale_record_error"), parent=self)
 
     def handle_cancel_cart(self):
         panier = self.cart_panel.get_cart_items()
-        if panier and messagebox.askyesno(get_text("confirm_cancellation_title"), get_text("confirm_cancellation_message"), parent=self):
+        if panier and ask_yes_no(get_text("confirm_cancellation_title"), get_text("confirm_cancellation_message"), parent=self):
             self.cart_panel.clear_cart()
 
     def on_show(self, event=None):
@@ -232,10 +232,10 @@ class VendeurFrame(ctk.CTkFrame):
                                 (description, -item['cout_perte'], 'Perte Invendus', id_admin)
                             )
                             cur.execute("UPDATE produits SET stock = 0 WHERE id = ?", (item['id'],))
-                    messagebox.showinfo(get_text("success"), get_text("unsold_loss_success"), parent=self)
+                    show_info(get_text("success"), get_text("unsold_loss_success"), parent=self)
                 except Exception as e:
                     print(f"Erreur lors de l'enregistrement des pertes invendus: {e}")
-                    messagebox.showerror(get_text("error"), get_text("unsold_loss_error"), parent=self)
+                    show_error(get_text("error"), get_text("unsold_loss_error"), parent=self)
 
         self.afficher_rapport_final(choix)
 
@@ -246,7 +246,7 @@ class VendeurFrame(ctk.CTkFrame):
 
         if type_rapport == 'service':
             if id_vendeur is None:
-                messagebox.showerror(get_text("error"), get_text("no_user_for_closure_error"), parent=self)
+                show_error(get_text("error"), get_text("no_user_for_closure_error"), parent=self)
                 return
             titre_rapport = get_text("service_end_report_title")
             nom_vendeur_rapport = self.main_controller.nom_utilisateur

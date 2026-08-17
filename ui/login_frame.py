@@ -2,7 +2,6 @@
 # Version finale, entièrement traduite via get_text
 
 import customtkinter as ctk
-from tkinter import messagebox
 from PIL import Image
 import os
 
@@ -11,6 +10,7 @@ import translations
 from translations import get_text
 from security import verify_password
 from .theme import BG_PAGE, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, font, apply_appearance
+from .components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 class LoginFrame(ctk.CTkFrame):
     def __init__(self, parent, controller):
@@ -80,7 +80,7 @@ class LoginFrame(ctk.CTkFrame):
         motdepasse = self.entry_pass.get()
 
         if not utilisateur or not motdepasse:
-            messagebox.showwarning(get_text("empty_field_title"), get_text("fill_all_fields_warning"), parent=self)
+            show_warning(get_text("empty_field_title"), get_text("fill_all_fields_warning"), parent=self)
             return
 
         query = "SELECT id, role, password FROM users WHERE username = ?"
@@ -101,4 +101,4 @@ class LoginFrame(ctk.CTkFrame):
             else:
                 self.controller.show_frame("VendeurFrame", check_notifications=True)
         else:
-            messagebox.showerror(get_text("login_error_title"), get_text("invalid_credentials_error"), parent=self)
+            show_error(get_text("login_error_title"), get_text("invalid_credentials_error"), parent=self)

@@ -2,7 +2,7 @@
 
 import tkinter as tk
 import customtkinter as ctk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from datetime import datetime
 from translations import get_text, get_display_name
 
@@ -10,6 +10,7 @@ from database.db_manager import execute_query, transaction
 from ui.components.input_popups import CalculatorPopup
 from ui.components.app_dialogs import TransformationStockWindow
 from ..theme import BG_PAGE, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, SELECTION_BG, font
+from ..components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 class StockPanel(ctk.CTkFrame):
     def __init__(self, parent, controller):
@@ -150,13 +151,13 @@ class StockPanel(ctk.CTkFrame):
 
     def valider_ajout(self):
         if not self.selected_produit:
-            messagebox.showerror(get_text("error"), get_text("select_product_error"), parent=self)
+            show_error(get_text("error"), get_text("select_product_error"), parent=self)
             return
         try:
             quantite = int(self.qte_var.get())
             if quantite <= 0: raise ValueError
         except (ValueError, TypeError):
-            messagebox.showerror(get_text("error"), get_text("enter_valid_quantity_error"), parent=self)
+            show_error(get_text("error"), get_text("enter_valid_quantity_error"), parent=self)
             return
 
         id_produit = self.selected_produit['id']
@@ -167,7 +168,7 @@ class StockPanel(ctk.CTkFrame):
         if self.selected_produit['origine'] == 'achete':
             nom_fournisseur = self.fournisseur_var.get()
             if not nom_fournisseur:
-                messagebox.showerror(get_text("error"), get_text("select_supplier_error"), parent=self)
+                show_error(get_text("error"), get_text("select_supplier_error"), parent=self)
                 return
             fournisseur_id = self.fournisseurs_map.get(nom_fournisseur)
             prix_unitaire = float(self.prix_var.get())
@@ -187,10 +188,10 @@ class StockPanel(ctk.CTkFrame):
                 cur.execute("UPDATE produits SET stock = stock + ? WHERE id = ?", (quantite, id_produit))
         except Exception as e:
             print(f"Erreur lors de l'ajout de stock: {e}")
-            messagebox.showerror(get_text("error"), get_text("operation_failed_error"), parent=self)
+            show_error(get_text("error"), get_text("operation_failed_error"), parent=self)
             return
 
-        messagebox.showinfo(get_text("success"), get_text("stock_update_success").format(product_name=nom_produit))
+        show_info(get_text("success"), get_text("stock_update_success").format(product_name=nom_produit))
         self.charger_donnees_page()
 
     def charger_produits_liste(self):

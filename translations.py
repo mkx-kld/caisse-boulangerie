@@ -305,7 +305,12 @@ TEXTS = {
 
         "select_partner_prompt": "الرجاء تحديد شريك لعرض التفاصيل",
         "partner_details_and_history_title": "تفاصيل وسجل المعاملات للشريك",
-        "currency_symbol": "د.ج",
+        # "DA" (lettres latines) volontairement identique en arabe et en
+        # français : collé à un nombre, "د.ج" inversait l'ordre des chiffres
+        # à l'affichage (le rendu BiDi traite le symbole arabe et les
+        # chiffres comme un seul bloc RTL). "DA" reste neutre et ne perturbe
+        # pas la direction du nombre.
+        "currency_symbol": "DA",
         "products_page_button": "📦 المنتجات",
         "stock_page_button": "📈 المخزون",
         "partners_page_button": "🤝 الشركاء",

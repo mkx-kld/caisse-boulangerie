@@ -3,7 +3,7 @@
 
 import tkinter as tk
 import customtkinter as ctk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import ttk, filedialog
 import os
 from PIL import Image, ImageOps
 
@@ -12,6 +12,7 @@ from ui.components.app_dialogs import GestionCategoriesWindow # sera déplacé d
 from ui.components.input_popups import CalculatorPopup, KeyboardPopup
 from translations import get_text, get_display_name
 from ..theme import BG_PAGE, BG_CARD, WHITE, ACCENT, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, SELECTION_BG, font
+from ..components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 MAX_INGREDIENTS = 4  # nombre de lignes ingrédient+quantité visibles dans le formulaire de recette
 
@@ -364,7 +365,7 @@ class ProduitsPanel(ctk.CTkFrame):
             try:
                 qte_float = float(ing_qte_str)
             except ValueError:
-                messagebox.showwarning(get_text("warning"), get_text("invalid_ingredient_quantity_warning"), parent=self)
+                show_warning(get_text("warning"), get_text("invalid_ingredient_quantity_warning"), parent=self)
                 return False
             ingredients_valides.append((ing_id, qte_float))
 
@@ -383,29 +384,29 @@ class ProduitsPanel(ctk.CTkFrame):
                     )
         except Exception as e:
             print(f"Erreur lors de la sauvegarde du produit: {e}")
-            messagebox.showerror(get_text("error"), "Impossible de sauvegarder le produit.", parent=self)
+            show_error(get_text("error"), "Impossible de sauvegarder le produit.", parent=self)
             return False
 
         return True
 
     def ajouter_produit(self):
         data = self._get_form_data()
-        if not data['nom']: messagebox.showwarning(get_text("warning"), get_text("name_required_warning"), parent=self); return
+        if not data['nom']: show_warning(get_text("warning"), get_text("name_required_warning"), parent=self); return
         query = "INSERT INTO produits (nom, nom_ar, prix, prix_achat, categorie_id, origine, type, mode_gestion, photo_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         params = (data['nom'], data['nom_ar'] or None, data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path)
         if self._save_product(query, params):
-            messagebox.showinfo(get_text("success"), get_text("product_added_success"), parent=self)
+            show_info(get_text("success"), get_text("product_added_success"), parent=self)
             self.charger_donnees_initiales()
             self.show_produits_tab("list")
 
     def modifier_produit(self):
-        if not self.selected_produit_id: messagebox.showwarning(get_text("warning"), get_text("select_product_to_edit_warning"), parent=self); return
+        if not self.selected_produit_id: show_warning(get_text("warning"), get_text("select_product_to_edit_warning"), parent=self); return
         data = self._get_form_data()
-        if not data['nom']: messagebox.showwarning(get_text("warning"), get_text("name_required_warning"), parent=self); return
+        if not data['nom']: show_warning(get_text("warning"), get_text("name_required_warning"), parent=self); return
         query = "UPDATE produits SET nom=?, nom_ar=?, prix=?, prix_achat=?, categorie_id=?, origine=?, type=?, mode_gestion=?, photo_path=? WHERE id=?"
         params = (data['nom'], data['nom_ar'] or None, data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path, self.selected_produit_id)
         if self._save_product(query, params):
-            messagebox.showinfo(get_text("success"), get_text("product_edited_success"), parent=self)
+            show_info(get_text("success"), get_text("product_edited_success"), parent=self)
             self.charger_donnees_initiales()
             self.show_produits_tab("list")
 
@@ -430,10 +431,10 @@ class ProduitsPanel(ctk.CTkFrame):
         if new_value is not None: target_var.set(new_value)
 
     def supprimer_produit(self):
-        if not self.selected_produit_id: messagebox.showwarning(get_text("warning"), get_text("select_product_to_delete_warning"), parent=self); return
-        if messagebox.askyesno(get_text("confirm_delete_title"), get_text("product_delete_confirm"), parent=self):
+        if not self.selected_produit_id: show_warning(get_text("warning"), get_text("select_product_to_delete_warning"), parent=self); return
+        if ask_yes_no(get_text("confirm_delete_title"), get_text("product_delete_confirm"), parent=self):
             execute_query("DELETE FROM produits WHERE id=?", (self.selected_produit_id,))
-            messagebox.showinfo(get_text("success"), get_text("product_deleted_success"), parent=self)
+            show_info(get_text("success"), get_text("product_deleted_success"), parent=self)
             self.charger_donnees_initiales()
 
     def choisir_photo(self):

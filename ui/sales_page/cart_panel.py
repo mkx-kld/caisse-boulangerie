@@ -2,11 +2,12 @@
 # Rôle: Affiche le panier, permet de supprimer des articles. Affiche l'historique des ventes du jour.
 
 import customtkinter as ctk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from services.sales_service import SalesService
 from utils import format_currency
 from translations import get_text
 from ..theme import WHITE, ACCENT_DARK, TEXT_PRIMARY, TEXT_SECONDARY, BORDER, SUCCESS, DANGER, CREAM_TEXT, SELECTION_BG, font
+from ..components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 
 class CartPanel(ctk.CTkFrame):
@@ -89,7 +90,7 @@ class CartPanel(ctk.CTkFrame):
     def add_item_to_cart(self, item):
         """Ajoute un article au panier."""
         if self.mode_affichage_milieu == 'historique':
-            messagebox.showwarning(get_text("warning"), get_text("return_to_cart_warning"), parent=self)
+            show_warning(get_text("warning"), get_text("return_to_cart_warning"), parent=self)
             return
         self.panier.append(item)
         self._update_cart_display()
@@ -115,7 +116,7 @@ class CartPanel(ctk.CTkFrame):
     def _delete_cart_item(self):
         selected_item = self.panier_tree.selection()
         if not selected_item:
-            messagebox.showwarning(get_text("warning"), get_text("select_item_to_delete_warning"), parent=self)
+            show_warning(get_text("warning"), get_text("select_item_to_delete_warning"), parent=self)
             return
         index = self.panier_tree.index(selected_item[0])
         del self.panier[index]
@@ -130,9 +131,9 @@ class CartPanel(ctk.CTkFrame):
     def _delete_sale_from_history(self):
         selected_item = self.historique_tree.selection()
         if not selected_item:
-            messagebox.showwarning(get_text("warning"), get_text("select_sale_to_delete_warning"), parent=self)
+            show_warning(get_text("warning"), get_text("select_sale_to_delete_warning"), parent=self)
             return
-        if not messagebox.askyesno(get_text("confirm_delete_title"), get_text("confirm_delete_sale_message"), parent=self):
+        if not ask_yes_no(get_text("confirm_delete_title"), get_text("confirm_delete_sale_message"), parent=self):
             return
 
         vente_id = selected_item[0]
