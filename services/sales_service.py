@@ -24,12 +24,16 @@ class SalesService:
         return execute_query(query, (categorie,), fetch='all') or []
 
     @staticmethod
-    def record_sale(panier, vendeur_id):
+    def record_sale(panier, vendeur_id, montant_recu=None, monnaie_rendue=None):
         """
         Enregistre une vente complète (vente, détails, mise à jour stock) de
         façon atomique : soit tout est enregistré, soit rien ne l'est.
         Pour un produit composé, CHAQUE ingrédient de sa composition est
         décrémenté selon sa quantité (quantite_ingredient).
+
+        montant_recu / monnaie_rendue sont optionnels (traçabilité de la
+        monnaie rendue au client) : None si non renseignés, comme pour
+        toutes les ventes enregistrées avant l'ajout de cette fonctionnalité.
         """
         if not panier or vendeur_id is None:
             return None
@@ -39,8 +43,8 @@ class SalesService:
         try:
             with transaction() as cur:
                 cur.execute(
-                    "INSERT INTO ventes (total, date_vente, vendeur_id) VALUES (?, datetime('now', 'localtime'), ?)",
-                    (total_vente, vendeur_id)
+                    "INSERT INTO ventes (total, date_vente, vendeur_id, montant_recu, monnaie_rendue) VALUES (?, datetime('now', 'localtime'), ?, ?, ?)",
+                    (total_vente, vendeur_id, montant_recu, monnaie_rendue)
                 )
                 vente_id = cur.lastrowid
 
@@ -84,12 +88,12 @@ class SalesService:
         """Récupère l'historique des ventes pour la journée en cours."""
         today_date = datetime.now().strftime('%Y-%m-%d')
         ventes = execute_query(
-            "SELECT id, time(date_vente), total FROM ventes WHERE date(date_vente) = ? ORDER BY date_vente DESC",
+            "SELECT id, time(date_vente), total, montant_recu, monnaie_rendue FROM ventes WHERE date(date_vente) = ? ORDER BY date_vente DESC",
             (today_date,), fetch='all'
         ) or []
 
         sales_history = []
-        for vente_id, heure, total in ventes:
+        for vente_id, heure, total, montant_recu, monnaie_rendue in ventes:
             details_list = execute_query(
                 "SELECT p.nom, p.nom_ar, dv.quantite FROM details_vente dv JOIN produits p ON p.id = dv.produit_id WHERE dv.vente_id = ?",
                 (vente_id,), fetch='all'
@@ -99,7 +103,9 @@ class SalesService:
                 "id": vente_id,
                 "heure": heure.split('.')[0][:5],
                 "total": total,
-                "details": details_str
+                "details": details_str,
+                "montant_recu": montant_recu,
+                "monnaie_rendue": monnaie_rendue,
             })
         return sales_history
 

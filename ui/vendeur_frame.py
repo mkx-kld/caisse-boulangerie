@@ -23,6 +23,7 @@ from .vendeur_panels.expenses_management_frame import ExpensesManagementFrame
 
 # Dialogues de clôture
 from .dialogs.closure_dialogs import DemandeClotureWindow, InvendusWindow, RapportClotureWindow
+from .dialogs.change_dialog import ChangeCalculatorWindow
 from .components.message_dialogs import show_info, show_warning, show_error, ask_yes_no
 
 
@@ -194,9 +195,17 @@ class VendeurFrame(ctk.CTkFrame):
             show_error(get_text("error"), get_text("no_user_connected_error"), parent=self)
             return
 
-        vente_id = self.sales_service.record_sale(panier, id_vendeur)
+        total_vente = sum(item['prix'] * item['qte'] for item in panier)
+        resultat_monnaie = ChangeCalculatorWindow(self, total_vente).show()
+        if resultat_monnaie is None:
+            return  # vendeur a annulé : le panier reste intact, rien n'est enregistré
+
+        vente_id = self.sales_service.record_sale(
+            panier, id_vendeur,
+            montant_recu=resultat_monnaie['montant_recu'],
+            monnaie_rendue=resultat_monnaie['monnaie_rendue'],
+        )
         if vente_id:
-            show_info(get_text("success"), get_text("sale_success_message"), parent=self)
             self.cart_panel.clear_cart()
         else:
             show_error(get_text("error"), get_text("sale_record_error"), parent=self)

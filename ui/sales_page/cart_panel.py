@@ -126,7 +126,15 @@ class CartPanel(ctk.CTkFrame):
         for i in self.historique_tree.get_children(): self.historique_tree.delete(i)
         historique = self.sales_service.get_daily_sales_history()
         for vente in historique:
-            self.historique_tree.insert("", "end", iid=vente['id'], values=(vente['details'], format_currency(vente['total']), vente['heure']))
+            details = vente['details']
+            # Montant reçu / monnaie rendue : absent pour les ventes
+            # enregistrées avant cette fonctionnalité (valeurs NULL en base).
+            if vente.get('montant_recu') is not None:
+                details += (
+                    f" — {get_text('received_label_short')} {format_currency(vente['montant_recu'])}"
+                    f" / {get_text('change_label_short')} {format_currency(vente['monnaie_rendue'])}"
+                )
+            self.historique_tree.insert("", "end", iid=vente['id'], values=(details, format_currency(vente['total']), vente['heure']))
 
     def _delete_sale_from_history(self):
         selected_item = self.historique_tree.selection()

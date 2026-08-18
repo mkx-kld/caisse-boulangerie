@@ -39,6 +39,20 @@ def _migrate_bilingual_names(cur):
             cur.execute(f"ALTER TABLE {table} ADD COLUMN nom_ar TEXT")
 
 
+def _migrate_change_tracking(cur):
+    """
+    Ajoute `montant_recu` et `monnaie_rendue` à la table `ventes` si elles
+    n'existent pas encore (traçabilité de la monnaie rendue au client).
+    Idempotent, ne touche à rien d'existant : les ventes déjà enregistrées
+    gardent ces deux champs à NULL (montant reçu/monnaie inconnus).
+    """
+    colonnes = {row[1] for row in cur.execute("PRAGMA table_info(ventes)").fetchall()}
+    if "montant_recu" not in colonnes:
+        cur.execute("ALTER TABLE ventes ADD COLUMN montant_recu REAL")
+    if "monnaie_rendue" not in colonnes:
+        cur.execute("ALTER TABLE ventes ADD COLUMN monnaie_rendue REAL")
+
+
 def init_db():
     """
     Initialise la base de données et crée toutes les tables si elles n'existent pas.
@@ -208,6 +222,7 @@ def init_db():
 
 
     _migrate_bilingual_names(cur)
+    _migrate_change_tracking(cur)
 
     cur.execute("SELECT COUNT(id) FROM users")
     if cur.fetchone()[0] == 0:
