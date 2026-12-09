@@ -335,6 +335,7 @@ TEXTS = {
         "cash_count_title": "عدّ الصندوق",
         "cash_count_prompt": "أدخل المبلغ الموجود فعلاً في الصندوق:",
         "cash_count_confirm": "✔️ تأكيد وإغلاق",
+        "closure_save_error": "لم يتم حفظ الإغلاق. الرجاء إعادة المحاولة.",
 
         # --- Paramètres admin ---
         "settings_button": "⚙️ الإعدادات",

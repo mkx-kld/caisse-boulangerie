@@ -6,7 +6,7 @@ from tkinter import messagebox
 from datetime import datetime
 
 from translations import get_text
-from services.closure_service import calculer_cloture, calculer_ecart, enregistrer_cloture, enregistrer_invendus
+from services.closure_service import calculer_cloture, enregistrer_cloture, enregistrer_invendus
 from services.stock_service import verifier_stock
 from .components.stock_alert import avertir_stock
 
@@ -214,8 +214,11 @@ class VendeurFrame(tk.Frame):
             chiffres = calculer_cloture(today)
 
         ecart = enregistrer_cloture(type_rapport, id_vendeur, chiffres, montant_compte)
-        if ecart is None:  # l'enregistrement a échoué : on affiche quand même l'écart calculé
-            ecart = calculer_ecart(chiffres['solde_final'], montant_compte)
+        if ecart is None:
+            # La clôture n'a PAS été enregistrée : on ne montre pas de rapport "réussi"
+            # et on ne déconnecte pas, pour que le vendeur puisse refaire la clôture.
+            messagebox.showerror(get_text("error"), get_text("closure_save_error"), parent=self)
+            return
 
         report_data = {
             "titre_rapport": titre_rapport, "nom_vendeur": nom_vendeur_rapport,

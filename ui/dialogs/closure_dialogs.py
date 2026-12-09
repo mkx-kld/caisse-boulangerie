@@ -1,6 +1,7 @@
 # Fichier: ui/dialogs/closure_dialogs.py
 # Contient les fenêtres de dialogue pour la clôture de service et de journée.
 
+import re
 import tkinter as tk
 from tkinter import ttk, messagebox
 from translations import get_text
@@ -91,13 +92,12 @@ class ComptageCaisseWindow(DynamicToplevel):
         else: self.montant_var.set(actuel + t)
 
     def _valider(self):
-        try:
-            montant = float(self.montant_var.get().replace(",", ".").replace(" ", ""))
-            if montant < 0: raise ValueError
-        except ValueError:
+        # Seulement des chiffres, avec au plus 2 décimales (refuse "nan", "inf", "1e9", "-5"...)
+        texte = self.montant_var.get().replace(" ", "").replace(",", ".")
+        if not re.fullmatch(r"\d+(\.\d{1,2})?", texte):
             messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self)
             return
-        self.on_ok(montant)
+        self.on_ok(float(texte))
 
 
 class RapportClotureWindow(DynamicToplevel):

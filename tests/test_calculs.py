@@ -231,6 +231,8 @@ class TestFondsEtEcart(BaseTest):
     def test_fonds_invalide_refuse(self):
         self.assertFalse(set_fonds_de_caisse("abc")[0])
         self.assertFalse(set_fonds_de_caisse(-10)[0])
+        self.assertFalse(set_fonds_de_caisse("nan")[0])
+        self.assertFalse(set_fonds_de_caisse("inf")[0])
         self.assertEqual(get_fonds_de_caisse(), 5000)
 
     def test_ecart(self):

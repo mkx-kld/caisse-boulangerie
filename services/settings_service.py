@@ -1,6 +1,8 @@
 # Fichier: services/settings_service.py
 # Rôle: Lire et modifier les réglages de l'application (table `parametres`).
 
+import math
+
 from database.db_manager import execute_query
 
 FONDS_PAR_DEFAUT = 5000
@@ -20,6 +22,8 @@ def set_fonds_de_caisse(montant):
     try:
         montant = round(float(montant), 2)
     except (TypeError, ValueError):
+        return False, "Montant invalide."
+    if not math.isfinite(montant):      # refuse "nan" et "inf", que float() accepte
         return False, "Montant invalide."
     if montant < 0:
         return False, "Le fond de caisse ne peut pas être négatif."
