@@ -8,7 +8,7 @@ from translations import get_text
 from services.partner_service import PartnerService
 from ..components.base_toplevel import DynamicToplevel
 from ..components.input_popups import KeyboardPopup, CalculatorPopup
-from utils import format_currency
+from utils import format_currency, nombre_simple
 from services.stock_service import verifier_stock
 from ..components.stock_alert import avertir_stock
 import theme
@@ -122,7 +122,7 @@ class AddSaleToCreditDialog(DynamicToplevel):
         nom_produit = self.combo_produits.get()
         prix_applicable = get_prix_pour_partenaire(self.produits_map[nom_produit]['id'], self.partner_info['id'])
         self.prix_entry.delete(0, tk.END)
-        self.prix_entry.insert(0, f"{(prix_applicable or 0):g}")
+        self.prix_entry.insert(0, f"{nombre_simple((prix_applicable or 0))}")
         self.qte_entry.delete(0, tk.END)
         self.qte_entry.insert(0, "1")
 

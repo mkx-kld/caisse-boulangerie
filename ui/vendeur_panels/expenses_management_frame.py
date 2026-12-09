@@ -5,7 +5,7 @@ from tkinter import ttk, messagebox
 from translations import get_text
 from services.expense_service import ExpenseService
 from services.partner_service import PartnerService
-from utils import format_currency, lire_nombre
+from utils import format_currency, lire_nombre, nombre_simple
 import theme
 
 class ExpensesManagementFrame(tk.Frame):
@@ -109,7 +109,7 @@ class ExpensesManagementFrame(tk.Frame):
     def on_purchase_product_select(self, event=None):
         produit = next((p for p in self.purchase_products if p[1] == self.purchase_product_combo.get()), None)
         if produit:
-            self.purchase_prix_var.set(f"{(produit[2] or 0):g}")  # dernier prix d'achat proposé
+            self.purchase_prix_var.set(f"{nombre_simple((produit[2] or 0))}")  # dernier prix d'achat proposé
             self.purchase_qte_var.set("1")
 
     def _maj_infos_achat(self):

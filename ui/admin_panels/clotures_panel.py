@@ -115,7 +115,7 @@ class CloturesPanel(tk.Frame):
         for c in clotures:
             ecart = c['ecart'] or 0
             tag = "juste" if ecart == 0 else ("manque" if ecart < 0 else "trop")
-            signe = "+ " if ecart > 0 else ""
+            signe = "+" if ecart > 0 else ""
             type_txt = get_text("closure_type_service") if c['type_cloture'] == 'service' else get_text("closure_type_day")
             iid = str(c['id'])
             self.clotures[iid] = c
@@ -127,7 +127,7 @@ class CloturesPanel(tk.Frame):
         resume = resumer_clotures(clotures)
         self.nombre_var.set(f"{get_text('closures_count')}: {resume['nombre']}")
         self.manque_var.set(f"{get_text('total_missing')}: {format_currency(resume['total_manque'])}")
-        self.trop_var.set(f"{get_text('total_extra')}: + {format_currency(resume['total_trop'])}")
+        self.trop_var.set(f"{get_text('total_extra')}: +{format_currency(resume['total_trop'])}")
 
     def _calendrier(self, var):
         nouvelle = CalendarPopup(self, initial_value=var.get()).show()

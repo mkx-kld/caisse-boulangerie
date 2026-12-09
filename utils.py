@@ -24,6 +24,20 @@ def format_currency(value):
     return f"{texte} {symbol}"
 
 
+def nombre_simple(value, decimales=2):
+    """
+    Écrit un nombre sans séparateur et sans notation scientifique : 1250000 -> "1250000", 2.5 -> "2.5".
+    Pour les champs de saisie et les quantités (au lieu de f"{x:g}", qui écrit "1.25e+06").
+    """
+    try:
+        v = round(float(value), decimales)
+    except (ValueError, TypeError):
+        return "0"
+    if v == int(v):
+        return str(int(v))
+    return f"{v:.{decimales}f}".rstrip("0").rstrip(".")
+
+
 def lire_nombre(texte, decimales=2):
     """
     Lit un nombre tapé par l'utilisateur : chiffres uniquement, virgule ou point,

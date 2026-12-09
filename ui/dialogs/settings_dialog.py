@@ -12,6 +12,7 @@ from ..components.input_popups import CalculatorPopup
 from services.backup_service import sauvegarder, lister_sauvegardes
 from .user_dialogs import UtilisateursWindow, ChangerMotDePasseWindow
 import theme
+from utils import nombre_simple
 
 
 class ParametresWindow(DynamicToplevel):
@@ -25,7 +26,7 @@ class ParametresWindow(DynamicToplevel):
 
         tk.Label(cadre, text=get_text("cash_float_label"), font=("Cairo", 16), bg=theme.BLANC).pack(anchor="e")
         ligne = tk.Frame(cadre, bg=theme.BLANC); ligne.pack(fill="x", pady=8)
-        self.fonds_var = tk.StringVar(value=f"{get_fonds_de_caisse():g}")
+        self.fonds_var = tk.StringVar(value=f"{nombre_simple(get_fonds_de_caisse())}")
         tk.Entry(ligne, textvariable=self.fonds_var, font=("Cairo", 20, "bold"), justify="center", relief="solid", bd=1, width=12).pack(side="right", ipady=6, fill="x", expand=True)
         tk.Button(ligne, text="✏️", font=("Cairo", 14), relief="flat", command=self._calculatrice).pack(side="right", padx=(0, 8))
 

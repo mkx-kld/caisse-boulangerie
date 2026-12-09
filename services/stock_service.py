@@ -7,6 +7,8 @@
 #                              quantité vendue x quantité d'ingrédient par unité.
 #     Exemple : 10 baguettes avec 0.25 kg de pâte chacune -> on retire 2.5 kg de pâte.
 
+from utils import nombre_simple
+
 
 def mouvements_stock(cur, produit_id, quantite):
     """
@@ -65,7 +67,7 @@ def verifier_stock(panier):
 
 def texte_alerte_stock(alertes, modele):
     """Met en forme les alertes avec le modèle traduit (une ligne par produit)."""
-    return "\n".join(modele.format(nom=a['nom'], stock=f"{a['stock']:g}", besoin=f"{a['besoin']:g}") for a in alertes)
+    return "\n".join(modele.format(nom=a['nom'], stock=nombre_simple(a['stock']), besoin=nombre_simple(a['besoin'])) for a in alertes)
 
 
 def retirer_stock(cur, produit_id, quantite):

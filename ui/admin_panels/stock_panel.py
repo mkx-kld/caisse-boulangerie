@@ -11,6 +11,7 @@ from database.db_manager import execute_query, transaction
 from ui.components.input_popups import CalculatorPopup
 from ui.dialogs.stock_dialogs import TransformationStockWindow
 import theme
+from utils import nombre_simple
 
 class StockPanel(tk.Frame):
     def __init__(self, parent, controller):
@@ -128,7 +129,7 @@ class StockPanel(tk.Frame):
         self.fournisseur_var.set("")
 
         if self.selected_produit['origine'] == 'achete':
-            self.prix_var.set(f"{(self.selected_produit['prix_achat'] or 0):g}")
+            self.prix_var.set(f"{nombre_simple((self.selected_produit['prix_achat'] or 0))}")
             self.label_prix.grid(row=1, column=5, padx=5, pady=5, sticky="w")
             self.prix_entry.grid(row=1, column=4, padx=5, pady=5)
             self.label_fournisseur.grid(row=1, column=3, padx=5, pady=5, sticky="w")
@@ -192,7 +193,7 @@ class StockPanel(tk.Frame):
         for row in self.produits_tree.get_children(): self.produits_tree.delete(row)
         produits = execute_query("SELECT id, nom, stock FROM produits ORDER BY nom", fetch='all') or []
         for pid, nom, stock in produits:
-            self.produits_tree.insert("", "end", iid=pid, values=(f"{(stock or 0):g}", nom))
+            self.produits_tree.insert("", "end", iid=pid, values=(f"{nombre_simple((stock or 0))}", nom))
 
     def charger_historique(self):
         for row in self.historique_tree.get_children(): self.historique_tree.delete(row)
@@ -201,7 +202,7 @@ class StockPanel(tk.Frame):
         historique = execute_query(query, (self.selected_produit['id'],), fetch='all') or []
         for date, qte, user in historique:
             date_formattee = datetime.fromisoformat(date).strftime('%Y-%m-%d %H:%M')
-            self.historique_tree.insert("", "end", values=(user or "N/A", f"{(qte or 0):g}", date_formattee))
+            self.historique_tree.insert("", "end", values=(user or "N/A", f"{nombre_simple((qte or 0))}", date_formattee))
             
     def open_popup(self, popup_class, target_var):
         new_value = popup_class(self, initial_value=target_var.get()).show()

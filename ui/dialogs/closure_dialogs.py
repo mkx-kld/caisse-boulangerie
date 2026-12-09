@@ -121,8 +121,8 @@ class RapportClotureWindow(DynamicToplevel):
             (get_text("final_report_date"), data['date']), 
             (get_text("final_report_closing_time"), data['heure']), 
             (get_text("final_report_initial_cash"), format_currency(data['fonds_de_caisse'])), 
-            (get_text("final_report_total_sales"), f"+ {format_currency(data['total_ventes'])}"),
-            (get_text("final_report_client_payments"), f"+ {format_currency(data.get('encaissements', 0))}"),
+            (get_text("final_report_total_sales"), f"+{format_currency(data['total_ventes'])}"),
+            (get_text("final_report_client_payments"), f"+{format_currency(data.get('encaissements', 0))}"),
             (get_text("final_report_total_expenses"), format_currency(data['total_depenses']))
         ])
         
@@ -146,7 +146,7 @@ class RapportClotureWindow(DynamicToplevel):
                 couleur, statut = theme.ROUGE, get_text("difference_missing")
             else:
                 couleur, statut = theme.ORANGE_FONCE, get_text("difference_extra")
-            signe = "+ " if ecart > 0 else ""
+            signe = "+" if ecart > 0 else ""
 
             tk.Label(container, text=get_text("final_report_counted"), font=label_font, bg="white", fg=theme.BARRE).grid(row=ligne, column=1, sticky="e", pady=8, padx=10)
             tk.Label(container, text=format_currency(data['montant_compte']), font=value_font, bg="white", fg=theme.FONCE).grid(row=ligne, column=0, sticky="e", pady=8, padx=10)

@@ -12,6 +12,7 @@ from datetime import datetime
 from translations import get_text
 from database.db_manager import execute_query, transaction
 from services.stock_service import retirer_stock
+from utils import format_currency
 
 TYPES_CLIENT = ('client_pro', 'client_particulier')
 
@@ -117,7 +118,7 @@ class PartnerService:
             montant_trans, type_trans = -montant_paiement, "Paiement Fournisseur"
 
         if montant_paiement > dette:
-            return False, get_text("payment_exceeds_debt").format(amount=f"{montant_paiement:g}", debt=f"{max(dette, 0):g}")
+            return False, get_text("payment_exceeds_debt").format(amount=format_currency(montant_paiement), debt=format_currency(max(dette, 0)))
 
         try:
             with transaction() as cur:

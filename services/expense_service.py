@@ -6,6 +6,7 @@ import traceback
 
 from translations import get_text
 from database.db_manager import execute_query, transaction
+from utils import nombre_simple
 
 class ExpenseService:
 
@@ -73,7 +74,7 @@ class ExpenseService:
                     # Achat comptant sans fournisseur (ex: au marché) : simple sortie d'argent
                     cur.execute("SELECT nom FROM produits WHERE id = ?", (produit_id,))
                     produit = cur.fetchone()
-                    description = f"Achat: {quantite:g}x {produit[0] if produit else 'Inconnu'}"
+                    description = f"Achat: {nombre_simple(quantite)}x {produit[0] if produit else 'Inconnu'}"
                     cur.execute(
                         "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?)",
                         (description, -cout_total, 'Achat Produit', user_id)

@@ -11,6 +11,7 @@ from ui.dialogs.product_dialogs import GestionCategoriesWindow
 from ui.components.input_popups import CalculatorPopup, KeyboardPopup
 from translations import get_text
 import theme
+from utils import format_currency, nombre_simple
 
 class ProduitsPanel(tk.Frame):
     def __init__(self, parent, controller):
@@ -165,7 +166,7 @@ class ProduitsPanel(tk.Frame):
         rows = execute_query(query, fetch='all') or []
         for prod_id, nom, prix, stock, ing_nom, ing_qte in rows:
             composition_text = f"{ing_qte} x {ing_nom}" if ing_nom else "—"
-            self.tree.insert("", "end", iid=prod_id, values=(composition_text, stock, int(prix or 0), nom))
+            self.tree.insert("", "end", iid=prod_id, values=(composition_text, nombre_simple(stock), format_currency(prix or 0), nom))
     
     def on_item_select(self, event=None):
         selection = self.tree.selection()

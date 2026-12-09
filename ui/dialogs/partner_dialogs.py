@@ -12,7 +12,7 @@ from services.stock_service import verifier_stock
 from ..components.stock_alert import avertir_stock
 from ..components.base_toplevel import DynamicToplevel
 import theme
-from utils import format_currency
+from utils import format_currency, nombre_simple
 
 
 class VenteCreditWindow(DynamicToplevel):
@@ -83,10 +83,10 @@ class VenteCreditWindow(DynamicToplevel):
         # :g garde les centimes (12.5) sans afficher de zéros inutiles (12 au lieu de 12.0)
         if self.partenaire['type'] == 'client_pro':
             prix_applicable = get_prix_pour_partenaire(produit_id, partenaire_id)
-            self.prix_entry.insert(0, f"{(prix_applicable or 0):g}")
+            self.prix_entry.insert(0, f"{nombre_simple((prix_applicable or 0))}")
         else:
             prix_achat_defaut = self.produits_map[nom_produit].get('prix', 0)
-            self.prix_entry.insert(0, f"{(prix_achat_defaut or 0):g}")
+            self.prix_entry.insert(0, f"{nombre_simple((prix_achat_defaut or 0))}")
 
     def ajouter_au_panier(self):
         nom = self.combo_produits.get(); qte_str = self.qte_entry.get(); prix_str = self.prix_entry.get()
