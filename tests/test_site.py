@@ -1,6 +1,7 @@
 # Fichier: tests/test_site.py
 # Rôle: « Signaler un problème », journal des erreurs et mises à jour, avec un FAUX site patpa
 #       lancé sur cet ordinateur (rien n'est envoyé au vrai site).
+import base64
 import hashlib
 import io
 import json
@@ -14,10 +15,17 @@ import unittest.mock
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 import publier
 import translations
 from services import journal_service, site_service
 from tests.test_calculs import BaseTest
+
+
+CLE_TEST = Ed25519PrivateKey.generate()           # clé secrète des tests (pas celle du développeur)
+PUBLIQUE_TEST = CLE_TEST.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
 
 
 class FauxSite:
@@ -51,7 +59,7 @@ class FauxSite:
         threading.Thread(target=self.serveur.serve_forever, daemon=True).start()
         self.adresse = f"http://127.0.0.1:{self.serveur.server_port}"
 
-    def publier(self, version, fichiers, sha=None, nom=None):
+    def publier(self, version, fichiers, sha=None, nom=None, cle=CLE_TEST, signer=True):
         """Met en ligne une version (zip fabriqué à partir de {chemin: texte})."""
         tampon = io.BytesIO()
         with zipfile.ZipFile(tampon, "w") as z:
@@ -60,9 +68,11 @@ class FauxSite:
         contenu = tampon.getvalue()
         nom = nom or f"caisse-{version}.zip"
         self.fichiers[f"/static/caisse/{nom}"] = contenu
-        self.fichiers["/static/caisse/version.json"] = json.dumps({
-            "version": version, "notes": ["Nouveauté"], "fichier": nom,
-            "sha256": sha or hashlib.sha256(contenu).hexdigest()}).encode()
+        info = {"version": version, "notes": ["Nouveauté"], "fichier": nom,
+                "sha256": sha or hashlib.sha256(contenu).hexdigest()}
+        if signer:
+            info["signature"] = base64.b64encode(cle.sign(contenu)).decode()
+        self.fichiers["/static/caisse/version.json"] = json.dumps(info).encode()
 
     def arreter(self):
         self.serveur.shutdown()
@@ -75,6 +85,8 @@ class BaseSite(BaseTest):
         self.site = FauxSite()
         self._adresse = site_service.SITE
         site_service.SITE = self.site.adresse
+        self._cle = site_service.CLE_PUBLIQUE
+        site_service.CLE_PUBLIQUE = PUBLIQUE_TEST
         self.racine = tempfile.mkdtemp()            # une « caisse installée » (sans .git)
         self.ecrire("VERSION", "1.0.0\n")
         self.ecrire("main.py", "# ancienne version\n")
@@ -83,6 +95,7 @@ class BaseSite(BaseTest):
 
     def tearDown(self):
         site_service.SITE = self._adresse
+        site_service.CLE_PUBLIQUE = self._cle
         self.site.arreter()
         super().tearDown()
 
@@ -171,6 +184,18 @@ class TestMiseAJour(BaseSite):
         info = site_service.verifier(self.racine)
         self.assertEqual(site_service.preparer(info, self.racine), translations.get_text("update_corrupt"))
 
+    def test_version_sans_signature_refusee(self):
+        self.site.publier("1.0.1", {"main.py": "x", "VERSION": "1.0.1"}, signer=False)
+        info = site_service.verifier(self.racine)
+        self.assertEqual(site_service.preparer(info, self.racine), translations.get_text("update_unsigned"))
+        self.assertFalse(os.path.exists(os.path.join(self.racine, "maj", "neuf")))    # rien n'est décompressé
+
+    def test_version_signee_par_quelqu_un_d_autre_refusee(self):
+        # ex. : quelqu'un a pris le contrôle du site et publie sa propre version, avec sa propre clé
+        self.site.publier("1.0.1", {"main.py": "x", "VERSION": "1.0.1"}, cle=Ed25519PrivateKey.generate())
+        info = site_service.verifier(self.racine)
+        self.assertEqual(site_service.preparer(info, self.racine), translations.get_text("update_unsigned"))
+
     def test_zip_qui_sort_du_dossier_refuse(self):
         self.site.publier("1.0.1", {"main.py": "x", "VERSION": "1.0.1", "../../pirate.py": "x"})
         info = site_service.verifier(self.racine)
@@ -206,6 +231,11 @@ class TestMiseAJour(BaseSite):
 
 
 class TestPublier(unittest.TestCase):
+    @unittest.skipUnless(publier.CLE_SECRETE.exists(), "clé de signature absente (pas l'ordinateur du développeur)")
+    def test_cle_du_programme_va_avec_la_cle_secrete(self):
+        contenu = b"version d'essai"
+        self.assertTrue(site_service.signature_valide(contenu, publier.signer(contenu)))
+
     def test_seulement_le_programme(self):
         fichiers = publier.fichiers_programme()
         self.assertIn("main.py", fichiers)

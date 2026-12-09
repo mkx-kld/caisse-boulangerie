@@ -7,9 +7,13 @@
 #     « Mettre à jour » : téléchargement, vérification de l'empreinte, sauvegarde de la base,
 #     puis un petit programme attend la fermeture de la caisse, remplace les fichiers du
 #     programme et la relance. Le dossier data/ (base, sauvegardes, réglages) n'est jamais touché.
+#   - chaque version est SIGNÉE avec une clé secrète qui reste sur l'ordinateur du développeur
+#     (jamais sur le site) : même si quelqu'un prenait le contrôle du site, la caisse refuserait
+#     d'installer une version qui n'a pas cette signature.
 #
 # Rien de personnel ne part : ni la base (ventes, clients), ni les mots de passe, ni de nom.
 
+import base64
 import hashlib
 import json
 import os
@@ -29,6 +33,21 @@ SITE = os.environ.get("CAISSE_SITE", "https://www.patpa.space").rstrip("/")
 AGENT = "caisse-boulangerie"
 RACINE = config.BASE_DIR
 ERREURS = (urllib.error.URLError, OSError, ValueError, KeyError, zipfile.BadZipFile)
+
+# Clé publique (Ed25519) qui vérifie la signature des versions. La clé secrète qui va avec est
+# chez le développeur : %USERPROFILE%\.caisse-boulangerie\cle_signature_privee.pem (publier.py).
+CLE_PUBLIQUE = bytes.fromhex("3b06f967502c0f5a575a8d677829c8c28e3920753c4bfc5f5fabd78aa87593a9")
+
+
+def signature_valide(contenu, signature_b64, cle_publique=None):
+    """True si `contenu` a bien été signé par la clé secrète du développeur."""
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        Ed25519PublicKey.from_public_bytes(cle_publique or CLE_PUBLIQUE).verify(base64.b64decode(signature_b64), contenu)
+        return True
+    except (InvalidSignature, ValueError, TypeError):
+        return False
 
 
 def version(racine=RACINE):
@@ -117,6 +136,9 @@ def preparer(info, racine=RACINE, progres=lambda texte: None):
         nom = os.path.basename(str(info["fichier"]))        # jamais de « ../ » venu du site
         progres(t("update_downloading").format(version=info["version"]))
         contenu = _lire(f"{SITE}/static/caisse/{nom}", timeout=120)
+        if not signature_valide(contenu, info.get("signature")):
+            journal_service.noter(f"Mise à jour {info.get('version')} refusée : signature absente ou fausse")
+            return t("update_unsigned")
         if hashlib.sha256(contenu).hexdigest() != info["sha256"]:
             return t("update_corrupt")
         archive = os.path.join(dossier_maj, nom)

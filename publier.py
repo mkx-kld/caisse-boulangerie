@@ -12,6 +12,7 @@ Les caisses installées le voient au plus tard 6 h après (ou au démarrage) : b
 pour l'admin, puis Paramètres → Mises à jour.
 """
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -25,6 +26,15 @@ SITE = Path(r"C:\dev\bpo-manager")
 # CAISSE_DEST : dossier d'essai (rien n'est envoyé au site).
 DEST = Path(os.environ["CAISSE_DEST"]) if os.environ.get("CAISSE_DEST") else SITE / "static" / "caisse"
 GARDER = 3   # dernières versions gardées sur le site
+# Clé secrète qui signe chaque version : JAMAIS dans le projet ni sur le site. À garder aussi sur une
+# clé USB : sans elle, plus aucune mise à jour ne peut être publiée (il faudrait réinstaller à la main).
+CLE_SECRETE = Path.home() / ".caisse-boulangerie" / "cle_signature_privee.pem"
+
+
+def signer(contenu):
+    from cryptography.hazmat.primitives import serialization
+    cle = serialization.load_pem_private_key(CLE_SECRETE.read_bytes(), password=None)
+    return base64.b64encode(cle.sign(contenu)).decode("ascii")
 
 # Ce qui ne part jamais chez les boulangeries
 EXCLUS = ("data/", "tests/", "outils/", "maj/", ".claude/", "publier.py", ".gitignore", ".gitattributes")
@@ -58,6 +68,9 @@ def main():
     parser.add_argument("--sans-envoi", action="store_true")
     args = parser.parse_args()
 
+    if not CLE_SECRETE.exists():
+        print(f"Clé de signature introuvable ({CLE_SECRETE}) : publication annulée.")
+        return
     if git(DEV, "status", "--porcelain").stdout.strip():
         print("Des changements ne sont pas enregistrés (git commit) : publication annulée.")
         return
@@ -83,7 +96,8 @@ def main():
             z.write(DEV / f, f)
     contenu = archive.read_bytes()
     info = {"version": version, "date": datetime.now().strftime("%Y-%m-%d %H:%M"), "notes": notes,
-            "fichier": nom, "sha256": hashlib.sha256(contenu).hexdigest(), "taille": len(contenu)}
+            "fichier": nom, "sha256": hashlib.sha256(contenu).hexdigest(), "taille": len(contenu),
+            "signature": signer(contenu)}
     (DEST / "version.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
     for vieux in sorted(DEST.glob("caisse-*.zip"), key=lambda p: p.stat().st_mtime)[:-GARDER]:
         vieux.unlink()
