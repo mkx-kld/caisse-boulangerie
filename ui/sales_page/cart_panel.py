@@ -170,7 +170,7 @@ class CartPanel(tk.Frame):
             w.destroy()
         if not self.panier:
             tk.Label(self.lignes, text=get_text("cart_empty_hint"), font=(theme.POLICE, 14),
-                     bg=theme.BLANC, fg=theme.TEXTE_DISCRET).pack(pady=60)
+                     bg=theme.BLANC, fg=theme.TEXTE_DISCRET).pack(pady=(24, 12))   # petite marge : visible même sur un petit écran
         for i, ligne in enumerate(self.panier):
             self._dessiner_ligne(i, ligne)
 
