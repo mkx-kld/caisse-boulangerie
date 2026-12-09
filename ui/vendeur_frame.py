@@ -16,6 +16,7 @@ from .components.stock_alert import avertir_stock
 from .sales_page.product_panel import ProductPanel
 from .sales_page.cart_panel import CartPanel
 from services.sales_service import SalesService
+from services import materiel_service
 
 # Nouveaux panneaux pour les autres fonctions du vendeur
 from .vendeur_panels.credit_management_frame import CreditManagementFrame
@@ -34,6 +35,7 @@ class VendeurFrame(tk.Frame):
         # Le main_controller est la classe MainApp, pour accéder aux données globales
         self.main_controller = controller.controller if hasattr(controller, 'controller') else controller
         self.sales_service = SalesService()
+        self.page_active = None
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=0) # Barre du haut
@@ -112,6 +114,7 @@ class VendeurFrame(tk.Frame):
     def show_page(self, page_name):
         """Affiche une page spécifique en la mettant au premier plan."""
         page = self.pages.get(page_name)
+        self.page_active = page_name
         if page:
             if hasattr(page, 'charger_donnees'):
                 page.charger_donnees()
@@ -146,6 +149,8 @@ class VendeurFrame(tk.Frame):
 
     def handle_cart_change(self, quantites):
         self.product_panel.maj_quantites(quantites)
+        if hasattr(self, "cart_panel"):    # (le panier s'annonce déjà pendant sa propre construction)
+            materiel_service.afficher_total(self.cart_panel.total())    # afficheur client
 
     def handle_confirm_sale(self):
         """Enregistre la vente du panier. Renvoie True si elle est enregistrée."""
@@ -162,11 +167,13 @@ class VendeurFrame(tk.Frame):
         # On regarde le stock AVANT la vente ; la vente est faite quand même (stock négatif autorisé)
         alertes = verifier_stock(panier)
 
+        recu = self.cart_panel._argent_recu()
         vente_id = self.sales_service.record_sale(panier, id_vendeur)
         if not vente_id:
             erreur(self, get_text("sale_record_error"))
             return False
         self.cart_panel.clear_cart()
+        materiel_service.apres_vente(vente_id, recu)   # ticket, tiroir, monnaie sur l'afficheur
         if alertes:
             avertir_stock(self, alertes)
         # Pas de fenêtre « vente réussie » : le bouton devient vert « تم ✓ », le vendeur enchaîne

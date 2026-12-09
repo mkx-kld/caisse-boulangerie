@@ -37,6 +37,7 @@ class AdminFrame(tk.Frame):
 
         # --- Initialisation de tous les panneaux ---
         self.frames = {}
+        self.panneau_actif = None
         # On utilise les nouveaux noms de classes pour les panneaux
         # Note: Les noms de fichiers ont été changés (ex: produits.py -> produits_panel.py)
         # et les classes renommées (ex: ProduitsFrame -> ProduitsPanel) pour plus de clarté.
@@ -78,15 +79,20 @@ class AdminFrame(tk.Frame):
         # Afficher la page par défaut au lancement
         self.afficher_vendeur()
     
+    def _montrer(self, cle):
+        """Met un panneau au premier plan et retient lequel (pour le lecteur de codes-barres)."""
+        self.panneau_actif = cle
+        self.frames[cle].tkraise()
+
     def afficher_stats(self):
         """Statistiques : chiffre d'affaires, heures de pointe, produits les plus vendus."""
         self.frames["stats"].charger_donnees()
-        self.frames["stats"].tkraise()
+        self._montrer("stats")
 
     def afficher_clotures(self):
         """Historique des clôtures de caisse (écarts)."""
         self.frames["clotures"].charger_donnees()
-        self.frames["clotures"].tkraise()
+        self._montrer("clotures")
 
     def ouvrir_parametres(self):
         """Réglages admin : fond de caisse."""
@@ -99,29 +105,29 @@ class AdminFrame(tk.Frame):
     def afficher_vendeur(self):
         """Affiche le panneau de vente."""
         self.frames["vendeur"].on_show()
-        self.frames["vendeur"].tkraise()
+        self._montrer("vendeur")
 
     def afficher_produits(self):
         """Affiche le panneau de gestion des produits et rafraîchit ses données."""
         self.frames["produits"].charger_donnees_initiales()
-        self.frames["produits"].tkraise()
+        self._montrer("produits")
 
     def afficher_employes(self):
         """Affiche le panneau de gestion des employés et rafraîchit ses données."""
         self.frames["employes"].charger_employes()
-        self.frames["employes"].tkraise()
+        self._montrer("employes")
 
     def afficher_activites(self):
         # La fonction charger_donnees va maintenant appliquer les filtres par défaut (aujourd'hui)
         self.frames["activites"].charger_donnees()
-        self.frames["activites"].tkraise()
+        self._montrer("activites")
 
     def afficher_stock(self):
         """Affiche le panneau de gestion du stock et rafraîchit ses données."""
         self.frames["stock"].charger_donnees_page()
-        self.frames["stock"].tkraise()
+        self._montrer("stock")
     
     def afficher_partenaires(self):
         """Affiche le panneau de gestion des partenaires et rafraîchit ses données."""
         self.frames["partenaires"].charger_partenaires()
-        self.frames["partenaires"].tkraise()
+        self._montrer("partenaires")

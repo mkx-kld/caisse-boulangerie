@@ -207,6 +207,14 @@ def init_db():
     if "doit_changer_mdp" not in [col[1] for col in cur.fetchall()]:
         cur.execute("ALTER TABLE users ADD COLUMN doit_changer_mdp INTEGER NOT NULL DEFAULT 0")
 
+    # Code-barres des produits (lecteur de codes-barres) : vide = pas de code ; deux produits ne
+    # peuvent pas avoir le même code
+    cur.execute("PRAGMA table_info(produits)")
+    if "code_barre" not in [col[1] for col in cur.fetchall()]:
+        cur.execute("ALTER TABLE produits ADD COLUMN code_barre TEXT")
+    cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_produits_code_barre ON produits(code_barre) "
+                "WHERE code_barre IS NOT NULL AND code_barre != ''")
+
     # Premier lancement : comptes de départ. Ils devront changer leur mot de passe à la 1re connexion.
     cur.execute("SELECT COUNT(id) FROM users")
     if cur.fetchone()[0] == 0:

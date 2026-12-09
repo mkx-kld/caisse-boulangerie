@@ -1,2 +1,6 @@
 Pillow>=10.0
 tkcalendar>=1.6
+pyserial>=3.5
+arabic-reshaper>=3.0
+python-bidi>=0.4
+pywin32>=306 ; sys_platform == "win32"

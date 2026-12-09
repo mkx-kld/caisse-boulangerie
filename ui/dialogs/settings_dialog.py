@@ -11,6 +11,7 @@ from ..components.base_toplevel import DynamicToplevel
 from ..components.input_popups import CalculatorPopup, demander
 from services.backup_service import sauvegarder, lister_sauvegardes
 from .user_dialogs import UtilisateursWindow, ChangerMotDePasseWindow
+from .materiel_dialog import MaterielWindow
 import theme
 from utils import nombre_simple
 from ui.components.messages import erreur, succes
@@ -34,18 +35,24 @@ class ParametresWindow(DynamicToplevel):
 
         tk.Button(cadre, text=get_text("save_button"), font=("Cairo", 16, "bold"), bg=theme.VERT, fg="white", relief="flat", command=self._enregistrer).pack(fill="x", pady=(10, 0), ipady=6)
 
-        # --- Langue ---
-        ttk.Separator(cadre, orient="horizontal").pack(fill="x", pady=20)
-        bouton_langue(cadre, font=("Cairo", 15, "bold")).pack(fill="x", ipady=5, pady=3)
+        cfg = {'font': ("Cairo", 15, "bold"), 'fg': "white", 'relief': "flat", 'padx': 10}
 
-        # --- Comptes ---
-        ttk.Separator(cadre, orient="horizontal").pack(fill="x", pady=20)
-        cfg = {'font': ("Cairo", 15, "bold"), 'fg': "white", 'relief': "flat"}
-        tk.Button(cadre, text=get_text("users_button"), bg=theme.BLEU, command=self._utilisateurs, **cfg).pack(fill="x", ipady=5, pady=3)
-        tk.Button(cadre, text=get_text("change_my_password_button"), bg=theme.BLEU, command=self._mon_mot_de_passe, **cfg).pack(fill="x", ipady=5, pady=3)
+        # --- Langue et matériel, puis comptes : deux boutons par ligne (la fenêtre tient sur 768 px) ---
+        for faire_droite, faire_gauche in (
+            (lambda r: tk.Button(r, text=get_text("hardware_button"), bg=theme.BARRE, command=lambda: MaterielWindow(self).show(), **cfg),
+             lambda r: bouton_langue(r, font=("Cairo", 15, "bold"))),
+            (lambda r: tk.Button(r, text=get_text("change_my_password_button"), bg=theme.BLEU, command=self._mon_mot_de_passe, **cfg),
+             lambda r: tk.Button(r, text=get_text("users_button"), bg=theme.BLEU, command=self._utilisateurs, **cfg)),
+        ):
+            ttk.Separator(cadre, orient="horizontal").pack(fill="x", pady=12)
+            rangee = tk.Frame(cadre, bg=theme.BLANC)
+            rangee.pack(fill="x")
+            rangee.columnconfigure((0, 1), weight=1, uniform="bouton")
+            faire_droite(rangee).grid(row=0, column=0, sticky="ew", padx=(5, 0), ipady=5)
+            faire_gauche(rangee).grid(row=0, column=1, sticky="ew", padx=(0, 5), ipady=5)
 
         # --- Sauvegardes ---
-        ttk.Separator(cadre, orient="horizontal").pack(fill="x", pady=20)
+        ttk.Separator(cadre, orient="horizontal").pack(fill="x", pady=12)
         self.derniere_label = tk.Label(cadre, text="", font=("Cairo", 13), bg=theme.BLANC, fg=theme.TEXTE_DISCRET)
         self.derniere_label.pack(anchor="e")
         tk.Button(cadre, text=get_text("backup_now_button"), bg=theme.VERT, command=self._sauvegarder, **cfg).pack(fill="x", ipady=5, pady=3)

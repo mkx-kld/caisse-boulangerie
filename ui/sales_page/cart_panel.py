@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from services.sales_service import SalesService
+from services import materiel_service
 from translations import get_text
 from utils import format_currency, nombre_simple, lire_nombre
 from ui.components.input_popups import CalculatorPopup
@@ -50,6 +51,10 @@ class CartPanel(tk.Frame):
         self.btn_suppr_vente = tk.Button(self.pied_historique, text=get_text("delete_sale_button"), font=(theme.POLICE, 12, "bold"),
                                          bg=theme.ROUGE, fg=theme.BLANC, relief="flat", padx=12, cursor="hand2",
                                          command=self._supprimer_vente)
+
+        self.btn_ticket = tk.Button(self.pied_historique, text=get_text("reprint_button"), font=(theme.POLICE, 12, "bold"),
+                                    bg=theme.BLEU, fg=theme.BLANC, relief="flat", padx=12, cursor="hand2",
+                                    command=self._reimprimer)
 
         # --- Lignes du panier (zone qui défile) ---
         self.zone_lignes = tk.Frame(self, bg=theme.BLANC)
@@ -268,6 +273,11 @@ class CartPanel(tk.Frame):
             w.grid_remove()
         self.btn_vider.pack_forget()
         self.btn_retour.pack(side="right", fill="x", expand=True, ipady=4)
+        # Réimprimer le ticket de la vente choisie (si une imprimante est réglée)
+        if materiel_service.imprimante_configuree():
+            self.btn_ticket.pack(side="left", padx=(0, 8), ipady=4)
+        else:
+            self.btn_ticket.pack_forget()
         # Supprimer une vente : réservé à l'admin
         if self.controller.main_controller.role == 'admin':
             self.btn_suppr_vente.pack(side="left", padx=(0, 8), ipady=4)
@@ -291,6 +301,13 @@ class CartPanel(tk.Frame):
     # Anciens noms, gardés pour les autres écrans
     _toggle_view_to_history = montrer_historique
     _toggle_view_to_cart = montrer_panier
+
+    def _reimprimer(self):
+        selection = self.historique_tree.selection()
+        if not selection:
+            avertir(self, get_text("no_item_selected"))
+            return
+        materiel_service.reimprimer(int(selection[0]))
 
     def _charger_historique(self):
         for i in self.historique_tree.get_children():

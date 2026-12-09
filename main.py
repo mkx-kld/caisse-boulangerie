@@ -19,6 +19,9 @@ from ui.components.polices import charger_polices
 from ui.components.style import appliquer_style_tableaux
 from translations import get_text, droite_a_gauche
 from ui.components.sens import activer_gauche_a_droite
+from ui.components.ecoute_materiel import EcouteMateriel
+from ui.components.messages import avertir
+from services import materiel_service
 
 charger_polices()  # police Cairo livrée avec le programme
 if not droite_a_gauche():
@@ -59,7 +62,11 @@ class MainApp(tk.Tk):
             frame.grid(row=0, column=0, sticky="nsew")
 
         # Affiche l'écran de connexion au démarrage
+        self.page_actuelle = None
         self.show_frame("LoginFrame")
+
+        # Lecteur de codes-barres (USB ou COM) et erreurs de l'imprimante / de l'afficheur
+        self.ecoute_materiel = EcouteMateriel(self, self.code_barre_lu)
 
     def show_frame(self, page_name, check_notifications=False):
         """
@@ -70,6 +77,7 @@ class MainApp(tk.Tk):
             self.verifier_notifications()
         
         frame = self.frames[page_name]
+        self.page_actuelle = page_name
         
         # Logique pour rafraîchir les données du frame avant de l'afficher
         # C'est utile pour que les listes soient à jour
@@ -95,6 +103,32 @@ class MainApp(tk.Tk):
         self.nom_utilisateur = None
         self.role = None
         self.show_frame("LoginFrame")
+
+    def page_de_vente_visible(self):
+        """La page de vente affichée en ce moment (vendeur, ou admin sur « Vente »), sinon None."""
+        if self.page_actuelle == "VendeurFrame":
+            vendeur = self.frames["VendeurFrame"]
+        elif self.page_actuelle == "AdminFrame" and self.frames["AdminFrame"].panneau_actif == "vendeur":
+            vendeur = self.frames["AdminFrame"].frames["vendeur"]
+        else:
+            return None
+        return vendeur if vendeur.page_active == "sales" else None
+
+    def code_barre_lu(self, code):
+        """Un code-barres vient d'être scanné : on ajoute le produit au panier."""
+        fenetre = self.grab_current()
+        if hasattr(fenetre, "code_lu"):      # fenêtre « Matériel » ouverte : on montre le code pour l'essai
+            fenetre.code_lu(code)
+            return
+        vendeur = self.page_de_vente_visible()
+        if vendeur is None or fenetre not in (None, self):
+            return       # pas sur la page de vente, ou une fenêtre est ouverte par-dessus
+        produit = materiel_service.produit_par_code(code)
+        if produit:
+            vendeur.handle_product_click(produit)
+        else:
+            self.bell()
+            avertir(self, get_text("barcode_unknown").format(code=code))
 
     def quitter_plein_ecran(self, event=None):
         """Permet de sortir du mode plein écran avec la touche 'Echap'."""

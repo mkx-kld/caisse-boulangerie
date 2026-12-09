@@ -83,6 +83,7 @@ class ProduitsPanel(tk.Frame):
         self.nom_var = tk.StringVar(); self.prix_vente_var = tk.StringVar(); self.prix_achat_var = tk.StringVar()
         self.categorie_var = tk.StringVar(); self.type_var = tk.StringVar(); self.origine_var = tk.StringVar()
         self.mode_gestion_var = tk.StringVar(); self.ingredient_var = tk.StringVar(); self.qte_ingredient_var = tk.StringVar()
+        self.code_barre_var = tk.StringVar()
 
         colonnes = []
         for c in (1, 0):   # colonne de droite (1) puis de gauche (0)
@@ -127,6 +128,9 @@ class ProduitsPanel(tk.Frame):
         self.mode_gestion_combo = ttk.Combobox(gauche, textvariable=self.mode_gestion_var, font=font_entry, justify="right", state="readonly",
                                                values=list(self.mode_gestion_map.keys()))
         champ(gauche, 2, get_text("stock_management_mode"), self.mode_gestion_combo)
+        # Code-barres : cliquer dans le champ puis scanner le produit (le lecteur USB tape le code)
+        champ(gauche, 3, get_text("barcode_label"), ttk.Entry(gauche, textvariable=self.code_barre_var, font=font_entry, justify="right"),
+              crayon(gauche, KeyboardPopup, self.code_barre_var))
 
         # Recette (facultative) : sur toute la largeur, sur une seule ligne
         recette_frame = tk.LabelFrame(parent, text=f" {get_text('product_composition_title')} ", font=(theme.POLICE, 13, "bold"),
@@ -195,6 +199,8 @@ class ProduitsPanel(tk.Frame):
         self.origine_var.set(self.origine_reverse_map.get(p[7], ""))
         self.photo_path = p[8]
         self.mode_gestion_var.set(self.mode_gestion_reverse_map.get(p[10], ""))
+        code = execute_query("SELECT code_barre FROM produits WHERE id=?", (self.selected_produit_id,), fetch='one')
+        self.code_barre_var.set((code[0] if code else "") or "")
         
         # Charger la recette
         comp_query = "SELECT ingredient_id, quantite_ingredient FROM produit_composition WHERE produit_final_id = ?"
@@ -223,6 +229,7 @@ class ProduitsPanel(tk.Frame):
         data['type_db'] = self.type_display_map.get(self.type_var.get())
         data['origine_db'] = self.origine_display_map.get(self.origine_var.get())
         data['mode_gestion_db'] = self.mode_gestion_map.get(self.mode_gestion_var.get())
+        data['code_barre'] = "".join(self.code_barre_var.get().split()) or None   # vide -> pas de code
         
         # Données de la recette
         data['ingredient_name'] = self.ingredient_var.get()
@@ -239,7 +246,7 @@ class ProduitsPanel(tk.Frame):
         else:
             produit_id = resultat
         if not produit_id:
-            erreur(self, "Impossible de sauvegarder le produit.")
+            erreur(self, get_text("product_save_error"))
             return False
         execute_query("DELETE FROM produit_composition WHERE produit_final_id = ?", (produit_id,))
         data = self._get_form_data()
@@ -258,8 +265,9 @@ class ProduitsPanel(tk.Frame):
     def ajouter_produit(self):
         data = self._get_form_data()
         if not data['nom']: avertir(self, get_text("name_required_warning")); return
-        query = "INSERT INTO produits (nom, prix, prix_achat, categorie_id, origine, type, mode_gestion, photo_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-        params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path)
+        if not self._code_barre_libre(data['code_barre'], None): return
+        query = "INSERT INTO produits (nom, prix, prix_achat, categorie_id, origine, type, mode_gestion, photo_path, code_barre) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path, data['code_barre'])
         if not self._save_product(query, params): return
         succes(self, get_text("product_added_success"))
         self.charger_donnees_initiales()
@@ -268,11 +276,22 @@ class ProduitsPanel(tk.Frame):
         if not self.selected_produit_id: avertir(self, get_text("select_product_to_edit_warning")); return
         data = self._get_form_data()
         if not data['nom']: avertir(self, get_text("name_required_warning")); return
-        query = "UPDATE produits SET nom=?, prix=?, prix_achat=?, categorie_id=?, origine=?, type=?, mode_gestion=?, photo_path=? WHERE id=?"
-        params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path, self.selected_produit_id)
+        if not self._code_barre_libre(data['code_barre'], self.selected_produit_id): return
+        query = "UPDATE produits SET nom=?, prix=?, prix_achat=?, categorie_id=?, origine=?, type=?, mode_gestion=?, photo_path=?, code_barre=? WHERE id=?"
+        params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path, data['code_barre'], self.selected_produit_id)
         if not self._save_product(query, params): return
         succes(self, get_text("product_edited_success"))
         self.charger_donnees_initiales()
+
+    def _code_barre_libre(self, code, produit_id):
+        """Refuse un code-barres déjà porté par un autre produit."""
+        if not code:
+            return True
+        autre = execute_query("SELECT nom FROM produits WHERE code_barre = ? AND id IS NOT ?", (code, produit_id), fetch='one')
+        if autre:
+            erreur(self, get_text("barcode_used").format(name=autre[0]))
+            return False
+        return True
 
     def vider_champs(self, keep_selection=False):
         if not keep_selection:
@@ -283,6 +302,7 @@ class ProduitsPanel(tk.Frame):
         self.nom_var.set(""); self.prix_vente_var.set(""); self.prix_achat_var.set("")
         self.categorie_var.set(""); self.type_var.set(""); self.origine_var.set("")
         self.mode_gestion_var.set(""); self.ingredient_var.set(get_text("no_ingredient")); self.qte_ingredient_var.set("")
+        self.code_barre_var.set("")
         
         afficher_photo(self.photo_label, None)
 

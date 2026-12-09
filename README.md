@@ -27,6 +27,21 @@ Au premier lancement, la base `data/caisse.db` est créée avec les comptes `adm
 `ali` / `1234` et `fatima` / `1234`. **Ces mots de passe doivent être changés à la première connexion**
 (6 caractères minimum). Touche `Échap` : quitter le plein écran.
 
+## Matériel de caisse (Paramètres → 🖨️ Matériel)
+
+- **Imprimante de tickets** (ESC/POS, 58 ou 80 mm) : imprimante installée dans Windows (USB) ou port COM.
+  Ticket après chaque vente (au choix), réimpression depuis « Historique du jour », tiroir-caisse branché
+  sur l'imprimante. Le ticket est imprimé comme une image : l'arabe sort correctement sur toutes les imprimantes.
+  Sur port COM, choisir la vitesse la plus haute que l'imprimante accepte (115200 si possible) :
+  à 9600 un ticket prend une quarantaine de secondes.
+- **Afficheur client** (2 lignes de 20 caractères) : port COM (un afficheur USB crée un port COM).
+  Il montre le total du panier, puis la monnaie à rendre. Il écrit en lettres latines (TOTAL, DA).
+- **Lecteur de codes-barres** : USB (rien à régler, il tape comme un clavier) ou port COM.
+  Le code-barres se règle dans la fiche du produit (cliquer dans le champ puis scanner).
+  Sur la page de vente, scanner un produit l'ajoute au panier.
+
+Une imprimante ou un afficheur en panne ne bloque jamais la vente : un message prévient le vendeur.
+
 ## Fonctions principales
 
 - **Vente** au comptoir (produits par catégorie, panier, calculatrice), historique du jour
