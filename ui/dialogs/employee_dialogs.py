@@ -9,6 +9,7 @@ from PIL import Image, ImageTk, ImageOps
 from database.db_manager import execute_query
 from ..components.base_toplevel import DynamicToplevel
 import theme
+from utils import format_currency
 
 
 class EmployeDetailsWindow(DynamicToplevel):
@@ -48,7 +49,7 @@ class EmployeDetailsWindow(DynamicToplevel):
         for montant, date, commentaire in paiements:
             date_formattee = datetime.fromisoformat(date).strftime('%Y-%m-%d %H:%M')
             commentaire_propre = commentaire.replace(f"دفع راتب: {nom_employe}", "").strip("- ")
-            tree.insert("", tk.END, values=(commentaire_propre, date_formattee, f"{abs(int(montant))} د.ج"))
+            tree.insert("", tk.END, values=(commentaire_propre, date_formattee, format_currency(abs(montant))))
 
     def charger_donnees(self):
         employe_data = execute_query("SELECT nom, poste, salaire, photo_path, date_certificat FROM employes WHERE id=?", (self.employe_id,), fetch='one')
@@ -57,7 +58,7 @@ class EmployeDetailsWindow(DynamicToplevel):
         nom, poste, salaire, photo_path, date_cert = employe_data
         self.nom_label.config(text=f"الاسم: {nom}")
         self.poste_label.config(text=f"المنصب: {poste}")
-        self.salaire_label.config(text=f"الراتب: {int(salaire or 0)} د.ج")
+        self.salaire_label.config(text=f"الراتب: {format_currency(salaire or 0)}")
         self.certificat_label.config(text=f"صلاحية الشهادة: {date_cert or 'غير محدد'}")
 
         if photo_path and os.path.exists(photo_path):

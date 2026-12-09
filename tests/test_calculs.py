@@ -77,11 +77,16 @@ class TestAffichageMontants(unittest.TestCase):
     def test_garde_les_centimes(self):
         self.assertTrue(format_currency(12.5).startswith("12.50 "))
 
-    def test_montant_rond_avec_espaces(self):
-        self.assertTrue(format_currency(1250).startswith("1 250 "))
+    def test_montant_rond_avec_virgules(self):
+        self.assertTrue(format_currency(1250).startswith("1,250 "))
 
     def test_valeur_invalide(self):
         self.assertTrue(format_currency(None).startswith("0 "))
+
+    def test_grand_montant_ne_s_inverse_pas(self):
+        # Virgule entre les milliers : sinon l'arabe inverse "1 250" en "250 1"
+        self.assertTrue(format_currency(1250000).startswith("1,250,000 "))
+        self.assertNotIn(" 250", format_currency(1250))
 
 
 class TestVentes(BaseTest):

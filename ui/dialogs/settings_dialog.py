@@ -79,7 +79,7 @@ class ParametresWindow(DynamicToplevel):
             self.fonds_var.set(valeur)
 
     def _enregistrer(self):
-        ok, message = set_fonds_de_caisse(self.fonds_var.get().replace(",", ".").replace(" ", ""))
+        ok, message = set_fonds_de_caisse("".join(self.fonds_var.get().split()).replace(",", "."))
         if ok:
             messagebox.showinfo(get_text("success"), get_text("settings_saved"), parent=self)
         else:

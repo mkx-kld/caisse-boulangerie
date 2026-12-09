@@ -94,7 +94,7 @@ class ComptageCaisseWindow(DynamicToplevel):
 
     def _valider(self):
         # Seulement des chiffres, avec au plus 2 décimales (refuse "nan", "inf", "1e9", "-5"...)
-        texte = self.montant_var.get().replace(" ", "").replace(",", ".")
+        texte = "".join(self.montant_var.get().split()).replace(",", ".")
         if not re.fullmatch(r"\d+(\.\d{1,2})?", texte):
             messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self)
             return

@@ -12,6 +12,7 @@ from services.stock_service import verifier_stock
 from ..components.stock_alert import avertir_stock
 from ..components.base_toplevel import DynamicToplevel
 import theme
+from utils import format_currency
 
 
 class VenteCreditWindow(DynamicToplevel):
@@ -119,7 +120,7 @@ class VenteCreditWindow(DynamicToplevel):
             else:
                 messagebox.showinfo(get_text("success"), get_text("delivery_success_message"), parent=self)
         else: # Achat à crédit chez un fournisseur : stock + dette, pas de sortie d'argent maintenant
-            confirm_msg = f"هل أنت متأكد من تسجيل شراء بمبلغ {montant_total:.2f} د.ج؟\nسيتم إضافة هذا المبلغ إلى دين المورد."
+            confirm_msg = f"هل أنت متأكد من تسجيل شراء بمبلغ {format_currency(montant_total)}؟\nسيتم إضافة هذا المبلغ إلى دين المورد."
             if not messagebox.askyesno("تأكيد الشراء", confirm_msg, parent=self): return
             try:
                 with transaction() as cur:
@@ -211,7 +212,7 @@ class GererTarifsPartenaireWindow(DynamicToplevel):
             if prod_id in prix_map: prix_special_var.set(int(prix_map[prod_id]))
             
             prix_defaut_affiche = prix_defaut or 0
-            tk.Label(row_frame, text=f"{int(prix_defaut_affiche)} د.ج", font=("Cairo", 12), bg="white").grid(row=0, column=1)
+            tk.Label(row_frame, text=format_currency(prix_defaut_affiche), font=("Cairo", 12), bg="white").grid(row=0, column=1)
             tk.Label(row_frame, text=nom, font=("Cairo", 12), bg="white", anchor="e").grid(row=0, column=2, sticky="ew", padx=(0, 10))
             self.entries[prod_id] = prix_special_var
 
