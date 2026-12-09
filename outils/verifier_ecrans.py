@@ -3,7 +3,8 @@
 #   CHEVAUCHE (widgets l'un sur l'autre), COUPÉ (texte écrasé), DÉBORDE, HORS ÉCRAN (bouton sans place).
 # Usage : python outils/verifier_ecrans.py 1366 768      (taille d'écran à tester)
 # La vraie base n'est jamais touchée (base temporaire).
-sys.path.insert(0, os.getcwd())
+import sys, os, tempfile, contextlib, io, sqlite3
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # dossier du programme
 import config
 L, H = (int(sys.argv[1]), int(sys.argv[2])) if len(sys.argv) > 2 else (1366, 768)
 config.DB_PATH = os.path.join(tempfile.mkdtemp(), "t.db")
