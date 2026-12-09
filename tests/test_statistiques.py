@@ -67,11 +67,35 @@ class TestStatistiques(BaseTest):
         self.assertEqual(top[0], ("باقيت", 34, 510))   # 150 + 60 + 300 (crédit)
         self.assertEqual(top[1], ("كرواسون", 6, 240))
 
-    def test_periodes(self):
-        j = date(2026, 12, 9)
-        self.assertEqual(st.periode("jour", j), ("2026-12-09", "2026-12-09"))
-        self.assertEqual(st.periode("7j", j), ("2026-12-03", "2026-12-09"))
-        self.assertEqual(st.periode("mois", j), ("2026-12-01", "2026-12-09"))
+    def test_bornes_et_decalage(self):
+        j = date(2026, 3, 31)
+        self.assertEqual(st.bornes("mois", j), (date(2026, 3, 1), date(2026, 3, 31)))
+        self.assertEqual(st.bornes("annee", j), (date(2026, 1, 1), date(2026, 12, 31)))
+        self.assertEqual(st.decaler("mois", j, -1), date(2026, 2, 28))        # pas de 31 février
+        self.assertEqual(st.decaler("mois", date(2026, 1, 15), -1), date(2025, 12, 15))
+        self.assertEqual(st.decaler("annee", date(2024, 2, 29), -1), date(2023, 2, 28))
+        self.assertEqual(st.bornes("tout", j, aujourdhui=date(2026, 12, 20)), (date(2026, 11, 30), date(2026, 12, 20)))
+
+    def test_comparaison(self):
+        auj = date(2026, 12, 9)
+        # mois en cours : même longueur l'an dernier (1er au 9)
+        self.assertEqual(st.periode_comparaison("mois", date(2026, 12, 1), date(2026, 12, 31), auj),
+                         (date(2025, 12, 1), date(2025, 12, 9)))
+        self.assertEqual(st.periode_comparaison("annee", date(2025, 1, 1), date(2025, 12, 31), auj),
+                         (date(2024, 1, 1), date(2024, 12, 31)))
+        self.assertEqual(st.periode_comparaison("jour", auj, auj, auj), (date(2026, 12, 2), date(2026, 12, 2)))
+        self.assertIsNone(st.periode_comparaison("tout", auj, auj, auj))
+        self.assertEqual(st.variation(120, 100), 20)
+        self.assertEqual(st.variation(50, 100), -50)
+        self.assertIsNone(st.variation(50, 0))
+
+    def test_par_mois_et_par_annee(self):
+        mois = st.ventes_par_mois(2026)
+        self.assertEqual(len(mois), 12)
+        self.assertEqual(mois[10], (11, 1500, 0))           # novembre : la vente du 30
+        self.assertEqual(mois[11], (12, 450, 300))
+        self.assertEqual(st.ventes_par_annee(date(2027, 2, 1)), [(2026, 1950, 300), (2027, 0, 0)])
+        self.assertEqual(st.premiere_date(), date(2026, 11, 30))
 
 
 if __name__ == "__main__":
