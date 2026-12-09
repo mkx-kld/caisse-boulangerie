@@ -8,6 +8,7 @@ from datetime import datetime
 from translations import get_text
 from services.closure_service import calculer_cloture, enregistrer_cloture, enregistrer_invendus
 from services.stock_service import verifier_stock
+from services.backup_service import sauvegarder
 from .components.stock_alert import avertir_stock
 
 # --- NOUVELLE STRUCTURE D'IMPORTS ---
@@ -219,6 +220,9 @@ class VendeurFrame(tk.Frame):
             # et on ne déconnecte pas, pour que le vendeur puisse refaire la clôture.
             messagebox.showerror(get_text("error"), get_text("closure_save_error"), parent=self)
             return
+
+        if type_rapport == 'journee' and not sauvegarder("cloture"):
+            messagebox.showwarning(get_text("warning"), get_text("backup_failed_warning"), parent=self)
 
         report_data = {
             "titre_rapport": titre_rapport, "nom_vendeur": nom_vendeur_rapport,

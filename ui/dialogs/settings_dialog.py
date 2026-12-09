@@ -1,13 +1,16 @@
 # Fichier: ui/dialogs/settings_dialog.py
 # Rôle: Fenêtre des réglages admin (pour l'instant : le fond de caisse).
 
+import os
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import ttk, messagebox
 
 from translations import get_text
 from services.settings_service import get_fonds_de_caisse, set_fonds_de_caisse
 from ..components.base_toplevel import DynamicToplevel
 from ..components.input_popups import CalculatorPopup
+from services.backup_service import sauvegarder, lister_sauvegardes
+from .user_dialogs import UtilisateursWindow, ChangerMotDePasseWindow
 
 
 class ParametresWindow(DynamicToplevel):
@@ -25,8 +28,49 @@ class ParametresWindow(DynamicToplevel):
         tk.Entry(ligne, textvariable=self.fonds_var, font=("Cairo", 20, "bold"), justify="center", relief="solid", bd=1, width=12).pack(side="right", ipady=6, fill="x", expand=True)
         tk.Button(ligne, text="✏️", font=("Cairo", 14), relief="flat", command=self._calculatrice).pack(side="right", padx=(0, 8))
 
-        tk.Button(cadre, text=get_text("save_button"), font=("Cairo", 16, "bold"), bg="#27ae60", fg="white", relief="flat", command=self._enregistrer).pack(fill="x", pady=(20, 0), ipady=6)
+        tk.Button(cadre, text=get_text("save_button"), font=("Cairo", 16, "bold"), bg="#27ae60", fg="white", relief="flat", command=self._enregistrer).pack(fill="x", pady=(10, 0), ipady=6)
+
+        # --- Comptes ---
+        ttk.Separator(cadre, orient="horizontal").pack(fill="x", pady=20)
+        cfg = {'font': ("Cairo", 15, "bold"), 'fg': "white", 'relief': "flat"}
+        tk.Button(cadre, text=get_text("users_button"), bg="#3498db", command=self._utilisateurs, **cfg).pack(fill="x", ipady=5, pady=3)
+        tk.Button(cadre, text=get_text("change_my_password_button"), bg="#3498db", command=self._mon_mot_de_passe, **cfg).pack(fill="x", ipady=5, pady=3)
+
+        # --- Sauvegardes ---
+        ttk.Separator(cadre, orient="horizontal").pack(fill="x", pady=20)
+        self.derniere_label = tk.Label(cadre, text="", font=("Cairo", 13), bg="#ffffff", fg="#7f8c8d")
+        self.derniere_label.pack(anchor="e")
+        tk.Button(cadre, text=get_text("backup_now_button"), bg="#27ae60", command=self._sauvegarder, **cfg).pack(fill="x", ipady=5, pady=3)
+        self._maj_derniere_sauvegarde()
         self.center_window()
+
+    def _user_id(self):
+        app = getattr(self.master, "controller", None)
+        return getattr(app, "user_id", None)
+
+    def _utilisateurs(self):
+        UtilisateursWindow(self, self._user_id()).show()
+
+    def _mon_mot_de_passe(self):
+        if self._user_id() is not None:
+            ChangerMotDePasseWindow(self, self._user_id()).show()
+
+    def _maj_derniere_sauvegarde(self):
+        copies = lister_sauvegardes()
+        if copies:
+            nom = os.path.basename(copies[0])[len("caisse_"):len("caisse_") + 19]   # AAAA-MM-JJ_HH-MM-SS
+            date_txt = nom[:10] + " " + nom[11:].replace("-", ":")
+            self.derniere_label.config(text=get_text("backup_last").format(date=date_txt))
+        else:
+            self.derniere_label.config(text=get_text("backup_none"))
+
+    def _sauvegarder(self):
+        chemin = sauvegarder("manuel")
+        if chemin:
+            messagebox.showinfo(get_text("success"), get_text("backup_done").format(path=chemin), parent=self)
+        else:
+            messagebox.showerror(get_text("error"), get_text("backup_failed_warning"), parent=self)
+        self._maj_derniere_sauvegarde()
 
     def _calculatrice(self):
         valeur = CalculatorPopup(self, initial_value=self.fonds_var.get()).show()
@@ -37,6 +81,5 @@ class ParametresWindow(DynamicToplevel):
         ok, message = set_fonds_de_caisse(self.fonds_var.get().replace(",", ".").replace(" ", ""))
         if ok:
             messagebox.showinfo(get_text("success"), get_text("settings_saved"), parent=self)
-            self.on_ok(True)
         else:
             messagebox.showerror(get_text("error"), message, parent=self)

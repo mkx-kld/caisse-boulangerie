@@ -14,6 +14,7 @@ from datetime import datetime
 
 import config
 from database.init_db import init_db
+from services import auth_service
 from services.sales_service import SalesService
 from services.partner_service import PartnerService
 from services.expense_service import ExpenseService
@@ -29,6 +30,9 @@ ADMIN_ID = 1
 
 class BaseTest(unittest.TestCase):
     def setUp(self):
+        # Chiffrement rapide pendant les tests (l'application garde 200 000 itérations)
+        self._iterations = auth_service.ITERATIONS
+        auth_service.ITERATIONS = 1000
         self._dossier = tempfile.TemporaryDirectory()
         self._ancien_chemin = config.DB_PATH
         config.DB_PATH = os.path.join(self._dossier.name, "test.db")
@@ -36,6 +40,7 @@ class BaseTest(unittest.TestCase):
             init_db()
 
     def tearDown(self):
+        auth_service.ITERATIONS = self._iterations
         config.DB_PATH = self._ancien_chemin
         self._dossier.cleanup()
 

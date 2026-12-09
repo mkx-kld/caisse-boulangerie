@@ -4,6 +4,7 @@
 import os
 import sqlite3
 import config
+from services.auth_service import migrer_mots_de_passe
 
 def init_db():
     """
@@ -61,7 +62,8 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT NOT NULL UNIQUE,
             password TEXT NOT NULL,
-            role TEXT NOT NULL CHECK(role IN ('admin', 'vendeur'))
+            role TEXT NOT NULL CHECK(role IN ('admin', 'vendeur')),
+            doit_changer_mdp INTEGER NOT NULL DEFAULT 0
         )
     """)
     cur.execute("""
@@ -200,11 +202,20 @@ def init_db():
         )
     """)
 
+    # Anciennes bases : ajouter la colonne "doit changer son mot de passe" si elle manque
+    cur.execute("PRAGMA table_info(users)")
+    if "doit_changer_mdp" not in [col[1] for col in cur.fetchall()]:
+        cur.execute("ALTER TABLE users ADD COLUMN doit_changer_mdp INTEGER NOT NULL DEFAULT 0")
+
+    # Premier lancement : comptes de départ. Ils devront changer leur mot de passe à la 1re connexion.
     cur.execute("SELECT COUNT(id) FROM users")
     if cur.fetchone()[0] == 0:
         cur.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", ("admin", "admin", "admin"))
         cur.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", ("ali", "1234", "vendeur"))
         cur.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", ("fatima", "1234", "vendeur"))
+
+    # Chiffre tout mot de passe encore stocké en clair (nouveaux comptes ci-dessus et anciennes bases)
+    migrer_mots_de_passe(cur)
 
     conn.commit()
     conn.close()

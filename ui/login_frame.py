@@ -6,8 +6,9 @@ from tkinter import messagebox
 from PIL import Image, ImageTk
 import os
 
-from database.db_manager import execute_query
 from translations import get_text
+from services.auth_service import connecter
+from .dialogs.user_dialogs import ChangerMotDePasseWindow
 
 class LoginFrame(tk.Frame):
     def __init__(self, parent, controller):
@@ -69,22 +70,26 @@ class LoginFrame(tk.Frame):
             messagebox.showwarning(get_text("empty_field_title"), get_text("fill_all_fields_warning"), parent=self)
             return
 
-        query = "SELECT id, role FROM users WHERE username = ? AND password = ?"
-        result = execute_query(query, (utilisateur, motdepasse), fetch='one')
-
-        if result:
-            user_id, role = result
-            
-            self.controller.user_id = user_id
-            self.controller.role = role 
-            self.controller.nom_utilisateur = utilisateur
-            
-            self.entry_user.delete(0, tk.END)
+        compte = connecter(utilisateur, motdepasse)  # mot de passe vérifié contre l'empreinte chiffrée
+        if not compte:
             self.entry_pass.delete(0, tk.END)
-            
-            if role == "admin":
-                self.controller.show_frame("AdminFrame", check_notifications=True)
-            else:
-                self.controller.show_frame("VendeurFrame", check_notifications=True)
-        else:
             messagebox.showerror(get_text("login_error_title"), get_text("invalid_credentials_error"), parent=self)
+            return
+
+        # Mot de passe provisoire ou par défaut : il faut le changer avant d'entrer
+        if compte['doit_changer']:
+            if not ChangerMotDePasseWindow(self, compte['id'], ancien=motdepasse).show():
+                self.entry_pass.delete(0, tk.END)
+                return
+
+        self.controller.user_id = compte['id']
+        self.controller.role = compte['role']
+        self.controller.nom_utilisateur = compte['username']
+
+        self.entry_user.delete(0, tk.END)
+        self.entry_pass.delete(0, tk.END)
+
+        if compte['role'] == "admin":
+            self.controller.show_frame("AdminFrame", check_notifications=True)
+        else:
+            self.controller.show_frame("VendeurFrame", check_notifications=True)

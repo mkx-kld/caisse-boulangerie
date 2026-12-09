@@ -361,6 +361,37 @@ TEXTS = {
         "purchase_total_label": "المجموع:",
         "current_supplier_debt": "الدين الحالي للمورد:",
 
+        # --- Sauvegardes ---
+        "backup_failed_warning": "تعذر إنشاء النسخة الاحتياطية للبيانات.",
+        "backup_now_button": "💾 نسخة احتياطية الآن",
+        "backup_done": "تم حفظ نسخة احتياطية في:\n{path}",
+        "backup_last": "آخر نسخة احتياطية: {date}",
+        "backup_none": "لا توجد نسخة احتياطية بعد.",
+
+        # --- Mots de passe et utilisateurs ---
+        "change_password_title": "تغيير كلمة المرور",
+        "change_password_required": "لأسباب أمنية، يجب تغيير كلمة المرور قبل المتابعة.",
+        "old_password_label": "كلمة المرور الحالية:",
+        "new_password_label": "كلمة المرور الجديدة:",
+        "confirm_password_label": "تأكيد كلمة المرور:",
+        "passwords_dont_match": "كلمتا المرور غير متطابقتين.",
+        "password_changed": "تم تغيير كلمة المرور.",
+        "change_my_password_button": "🔑 تغيير كلمة المرور",
+        "users_button": "👥 إدارة المستخدمين",
+        "users_title": "إدارة المستخدمين",
+        "username_col": "اسم المستخدم",
+        "role_col": "الدور",
+        "role_admin": "مدير",
+        "role_seller": "بائع",
+        "must_change_col": "يجب تغيير كلمة المرور",
+        "add_user_button": "➕ إضافة مستخدم",
+        "reset_password_button": "🔑 كلمة مرور جديدة",
+        "delete_user_button": "🗑️ حذف",
+        "temporary_password_label": "كلمة المرور المؤقتة:",
+        "role_label": "الدور:",
+        "select_user_warning": "اختر مستخدمًا أولاً.",
+        "delete_user_confirm": "حذف المستخدم {name}؟ (مبيعاته تبقى محفوظة)",
+
         # --- Paramètres admin ---
         "settings_button": "⚙️ الإعدادات",
         "settings_title": "الإعدادات",

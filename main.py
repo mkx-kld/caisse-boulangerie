@@ -8,6 +8,7 @@ from datetime import datetime
 
 # --- Imports depuis notre nouvelle structure ---
 from database.init_db import init_db
+from services.backup_service import sauvegarde_au_demarrage
 from database.db_manager import execute_query
 from ui.login_frame import LoginFrame
 from ui.admin_frame import AdminFrame
@@ -131,6 +132,7 @@ if __name__ == "__main__":
     try:
         # Étape cruciale : initialise la base de données au tout premier lancement
         init_db()
+        sauvegarde_au_demarrage()   # une copie de la base par jour, au lancement
     except Exception as e:
         # En cas d'échec, affiche l'erreur et arrête l'application
         print("Erreur fatale lors de l'initialisation de la base de données.")
