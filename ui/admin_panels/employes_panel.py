@@ -14,6 +14,7 @@ from ui.components.input_popups import CalculatorPopup, KeyboardPopup, CalendarP
 from ui.dialogs.employee_dialogs import EmployeDetailsWindow
 from translations import get_text
 import theme
+from utils import format_currency
 
 class EmployesPanel(tk.Frame):
     def __init__(self, parent, controller):
@@ -36,31 +37,35 @@ class EmployesPanel(tk.Frame):
 
     def creer_panneau_formulaire(self):
         form_container = tk.LabelFrame(self, text=f" {get_text('employee_form_title')} ", font=("Cairo", 18, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove", padx=15, pady=15)
-        form_container.grid(row=0, column=1, padx=(10,25), pady=20, sticky="nsew")
+        form_container.grid(row=0, column=1, padx=(10,25), pady=12, sticky="nsew")
         
         fields_frame = tk.Frame(form_container, bg="white")
-        fields_frame.pack(pady=10)
+        fields_frame.pack(pady=4)
         
         self.nom_var = self.creer_champ_saisie(fields_frame, 0, get_text("employee_name"), 'keyboard')
         self.poste_var = self.creer_champ_saisie(fields_frame, 1, get_text("employee_position"), 'keyboard')
         self.salaire_var = self.creer_champ_saisie(fields_frame, 2, get_text("employee_salary"), 'calculator')
         self.certificat_var = self.creer_champ_saisie(fields_frame, 3, get_text("health_cert_date"), 'calendar')
         
-        photo_frame = tk.Frame(fields_frame, bg="white", width=200, height=200, bd=1, relief="solid")
-        photo_frame.grid(row=4, column=0, columnspan=3, pady=15)
+        photo_frame = tk.Frame(fields_frame, bg="white", width=150, height=150, bd=1, relief="solid")
+        photo_frame.grid(row=4, column=0, columnspan=3, pady=8)
         photo_frame.grid_propagate(False)
         self.photo_label = tk.Label(photo_frame, text=get_text("no_photo"), font=("Cairo", 12), bg=theme.FOND)
         self.photo_label.pack(fill="both", expand=True)
-        tk.Button(fields_frame, text=get_text("choose_photo"), font=("Cairo", 12, "bold"), command=self.choisir_photo).grid(row=5, column=0, columnspan=3, pady=10)
+        tk.Button(fields_frame, text=get_text("choose_photo"), font=("Cairo", 12, "bold"), command=self.choisir_photo).grid(row=5, column=0, columnspan=3, pady=4)
         
         btn_actions_frame = tk.Frame(form_container, bg="white")
-        btn_actions_frame.pack(pady=20, fill="x")
-        btn_config = {'font':("Cairo", 14, "bold"), 'fg':'white', 'pady':8, 'relief':'flat'}
-        
-        tk.Button(btn_actions_frame, text=get_text("add_button"), bg=theme.VERT, **btn_config, command=self.ajouter_employe).pack(fill="x", pady=3)
-        tk.Button(btn_actions_frame, text=get_text("save_button"), bg=theme.BLEU, **btn_config, command=self.modifier_employe).pack(fill="x", pady=3)
-        tk.Button(btn_actions_frame, text=get_text("delete_button"), bg=theme.ROUGE, **btn_config, command=self.supprimer_employe).pack(fill="x", pady=3)
-        tk.Button(btn_actions_frame, text=get_text("clear_button"), bg=theme.GRIS, **btn_config, command=self.vider_champs).pack(fill="x", pady=3)
+        btn_actions_frame.pack(pady=8, fill="x")
+        btn_config = {'font':(theme.POLICE, 14, "bold"), 'fg':'white', 'pady':6, 'relief':'flat', 'cursor': 'hand2'}
+        # 4 boutons sur 2 lignes (au lieu de 4) : ils restent visibles sur un petit écran
+        for i, (cle, couleur, action) in enumerate((("add_button", theme.VERT, self.ajouter_employe),
+                                                    ("save_button", theme.BLEU, self.modifier_employe),
+                                                    ("delete_button", theme.ROUGE, self.supprimer_employe),
+                                                    ("clear_button", theme.GRIS, self.vider_champs))):
+            tk.Button(btn_actions_frame, text=get_text(cle), bg=couleur, activebackground=couleur, **btn_config,
+                      command=action).grid(row=i // 2, column=1 - i % 2, sticky="ew", padx=3, pady=3)
+        btn_actions_frame.columnconfigure(0, weight=1, uniform="b")
+        btn_actions_frame.columnconfigure(1, weight=1, uniform="b")
 
     def creer_champ_saisie(self, parent, row, label_text, popup_type):
         tk.Label(parent, text=label_text, font=("Cairo", 14), bg="white").grid(row=row, column=1, padx=5, pady=8, sticky="w")
@@ -127,7 +132,7 @@ class EmployesPanel(tk.Frame):
         for row in self.tree.get_children(): self.tree.delete(row)
         employes = execute_query("SELECT id, nom, poste, salaire, date_certificat FROM employes ORDER BY nom", fetch='all') or []
         for emp_id, nom, poste, salaire, date_cert in employes:
-            self.tree.insert("", "end", iid=emp_id, values=(date_cert or get_text("cert_date_not_set"), f"{int(salaire or 0)} {get_text('currency_symbol')}", poste, nom))
+            self.tree.insert("", "end", iid=emp_id, values=(date_cert or get_text("cert_date_not_set"), format_currency(salaire or 0), poste, nom))
 
     def on_item_select(self, event):
         """Remplit le formulaire avec les données de l'employé sélectionné."""

@@ -59,3 +59,9 @@ python -m unittest -v
 ```
 
 Les tests utilisent une base temporaire : la vraie base n'est jamais modifiée.
+
+Pour vérifier l'affichage (boutons qui se chevauchent ou sortent de l'écran) :
+
+```
+python outils/verifier_ecrans.py 1366 768
+```

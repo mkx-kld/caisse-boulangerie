@@ -51,16 +51,25 @@ class AdminFrame(tk.Frame):
             frame.grid(row=0, column=0, sticky="nsew")
 
         # --- Création des boutons du menu ---
-        btn_config = {'font': ("Cairo", 16), 'fg': 'white', 'padx': 20, 'pady': 5, 'relief': 'flat'}
-        
-        tk.Button(self.menu, text="🛒 واجهة البيع", bg=theme.VERT, **btn_config, command=self.afficher_vendeur).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text="📦 المنتجات", bg=theme.BLEU, **btn_config, command=self.afficher_produits).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text="📈 المخزون", bg=theme.VIOLET_NAV, **btn_config, command=self.afficher_stock).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text="🤝 الشركاء", bg=theme.TURQUOISE, **btn_config, command=self.afficher_partenaires).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text="👷 الموظفين", bg=theme.ORANGE, **btn_config, command=self.afficher_employes).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text="📊 النشاط اليومي", bg=theme.ROUGE, **btn_config, command=self.afficher_activites).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text=get_text("closures_history_button"), bg=theme.FONCE, **btn_config, command=self.afficher_clotures).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text=get_text("settings_button"), bg=theme.BARRE, **btn_config, command=self.ouvrir_parametres).pack(side="left", padx=10, pady=5)
+        # Boutons de même largeur qui se partagent la ligne : rien ne déborde, même sur un petit écran
+        btn_config = {'font': (theme.POLICE, 13, "bold"), 'fg': 'white', 'activeforeground': 'white',
+                      'relief': 'flat', 'bd': 0, 'pady': 6, 'cursor': 'hand2'}
+        boutons = [
+            ("🛒 واجهة البيع", theme.VERT, self.afficher_vendeur),
+            ("📦 المنتجات", theme.BLEU, self.afficher_produits),
+            ("📈 المخزون", theme.VIOLET_NAV, self.afficher_stock),
+            ("🤝 الشركاء", theme.TURQUOISE, self.afficher_partenaires),
+            ("👷 الموظفين", theme.ORANGE, self.afficher_employes),
+            ("📊 النشاط اليومي", theme.ROUGE, self.afficher_activites),
+            (get_text("closures_history_button"), theme.FONCE, self.afficher_clotures),
+            (get_text("settings_button"), theme.BARRE, self.ouvrir_parametres),
+        ]
+        n = len(boutons)
+        for i, (texte, couleur, action) in enumerate(boutons):
+            colonne = n - 1 - i   # de droite à gauche ; « الإعدادات » finit tout à gauche
+            tk.Button(self.menu, text=texte, bg=couleur, activebackground=couleur, command=action,
+                      **btn_config).grid(row=0, column=colonne, sticky="ew", padx=4, pady=6)
+            self.menu.columnconfigure(colonne, weight=1, uniform="menu")
 
 
         # Afficher la page par défaut au lancement

@@ -43,7 +43,7 @@ class ActivitesPanel(tk.Frame):
         type_options = [get_text("filter_all"), get_text("filter_income"), get_text("filter_expenses")]
         ttk.Combobox(filter_frame, textvariable=self.type_filter_var, values=type_options, state="readonly", font=font_entry, width=15).pack(side="right", padx=(0, 20))
         tk.Label(filter_frame, text=get_text("filter_search"), font=font_label, bg="white").pack(side="right", padx=(10, 5))
-        tk.Entry(filter_frame, textvariable=self.search_var, font=font_entry, width=30).pack(side="right", padx=(0, 20), fill="x", expand=True)
+        tk.Entry(filter_frame, textvariable=self.search_var, font=font_entry, width=12).pack(side="right", padx=(0, 20), fill="x", expand=True)
         tk.Button(filter_frame, text=get_text("filter_button"), font=("Cairo", 14, "bold"), bg=theme.BLEU, fg="white", command=self.charger_donnees).pack(side="left", padx=5)
         tk.Button(filter_frame, text=get_text("reset_button"), font=("Cairo", 14, "bold"), bg=theme.TEXTE_DISCRET, fg="white", command=self.reinitialiser_filtres).pack(side="left", padx=5)
 

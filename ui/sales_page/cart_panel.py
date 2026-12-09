@@ -42,10 +42,11 @@ class CartPanel(tk.Frame):
                                    highlightthickness=1, highlightbackground=theme.ROUGE, padx=12, cursor="hand2",
                                    command=self.controller.handle_cancel_cart)
         self.btn_vider.pack(side="left")
-        self.btn_retour = tk.Button(entete, text=get_text("return_to_cart_button"), font=(theme.POLICE, 12, "bold"),
+        self.pied_historique = tk.Frame(self, bg=theme.BLANC)
+        self.btn_retour = tk.Button(self.pied_historique, text=get_text("return_to_cart_button"), font=(theme.POLICE, 12, "bold"),
                                     bg=theme.BARRE, fg=theme.BLANC, relief="flat", padx=12, cursor="hand2",
                                     command=self.montrer_panier)
-        self.btn_suppr_vente = tk.Button(entete, text=get_text("delete_sale_button"), font=(theme.POLICE, 12, "bold"),
+        self.btn_suppr_vente = tk.Button(self.pied_historique, text=get_text("delete_sale_button"), font=(theme.POLICE, 12, "bold"),
                                          bg=theme.ROUGE, fg=theme.BLANC, relief="flat", padx=12, cursor="hand2",
                                          command=self._supprimer_vente)
 
@@ -268,19 +269,21 @@ class CartPanel(tk.Frame):
         for w in (self.zone_lignes, self.bande_total, self.zone_paiement):
             w.grid_remove()
         self.btn_vider.pack_forget()
-        self.btn_retour.pack(side="left")
+        self.btn_retour.pack(side="right", fill="x", expand=True, ipady=4)
         # Supprimer une vente : réservé à l'admin
         if self.controller.main_controller.role == 'admin':
-            self.btn_suppr_vente.pack(side="left", padx=(0, 8))
-        self.zone_historique.grid(row=1, column=0, sticky="nsew", pady=(0, 12))
+            self.btn_suppr_vente.pack(side="left", padx=(0, 8), ipady=4)
+        else:
+            self.btn_suppr_vente.pack_forget()
+        self.zone_historique.grid(row=1, column=0, sticky="nsew")
+        self.pied_historique.grid(row=2, column=0, sticky="ew", padx=18, pady=14)
         self._charger_historique()
 
     def montrer_panier(self):
         self.mode = 'panier'
         self.titre.config(text=get_text("cart_title"))
         self.zone_historique.grid_remove()
-        self.btn_retour.pack_forget()
-        self.btn_suppr_vente.pack_forget()
+        self.pied_historique.grid_remove()
         self.btn_vider.pack(side="left")
         self.zone_lignes.grid(row=1, column=0, sticky="nsew")
         self.bande_total.grid(row=2, column=0, sticky="ew")

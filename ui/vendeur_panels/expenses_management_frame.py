@@ -42,7 +42,7 @@ class ExpensesManagementFrame(tk.Frame):
 
     def _ligne(self, cadre, rang, texte, widget):
         tk.Label(cadre, text=texte.strip().rstrip(":"), font=(theme.POLICE, 13, "bold"), bg=theme.BLANC, fg=theme.FONCE,
-                 anchor="e").grid(row=rang * 2, column=0, sticky="ew", pady=(10, 2))
+                 anchor="e").grid(row=rang * 2, column=0, sticky="ew", pady=(6, 2))
         widget.grid(row=rang * 2 + 1, column=0, sticky="ew")
 
     def _champ(self, cadre, variable, justify="center"):
@@ -54,9 +54,9 @@ class ExpensesManagementFrame(tk.Frame):
 
     def _bas(self, cadre, rang, texte_bouton, commande):
         """Gros total + bouton vert + message « تم ✓ » en bas du formulaire."""
-        total = tk.Label(cadre, font=(theme.POLICE, 20, "bold"), bg=theme.BLANC, fg=theme.FONCE, anchor="e")
-        total.grid(row=rang, column=0, sticky="ew", pady=(18, 6))
-        bouton(cadre, texte_bouton, theme.VERT, commande, taille=16, pady=8).grid(row=rang + 1, column=0, sticky="ew")
+        total = tk.Label(cadre, font=(theme.POLICE, 18, "bold"), bg=theme.BLANC, fg=theme.FONCE, anchor="e")
+        total.grid(row=rang, column=0, sticky="ew", pady=(10, 4))
+        bouton(cadre, texte_bouton, theme.VERT, commande, taille=15, pady=2).grid(row=rang + 1, column=0, sticky="ew")
         return total
 
     # ------------------------------------------------------------------ construction
@@ -67,21 +67,20 @@ class ExpensesManagementFrame(tk.Frame):
         zone.columnconfigure(0, weight=1)
 
         onglets = tk.Frame(zone, bg=theme.BLANC)
-        onglets.grid(row=0, column=0, sticky="ew", padx=18, pady=(16, 4))
+        onglets.grid(row=0, column=0, sticky="ew", padx=18, pady=(12, 2))
         self.boutons_onglets = {}
         for i, (cle, texte) in enumerate(ONGLETS):
-            b = tk.Button(onglets, text=get_text(texte), font=(theme.POLICE, 13, "bold"), relief="flat", bd=0,
+            b = tk.Button(onglets, text=get_text(texte), font=(theme.POLICE, 12, "bold"), relief="flat", bd=0,
                           cursor="hand2", pady=6, command=lambda c=cle: self.montrer(c))
-            b.grid(row=i // 2, column=1 - i % 2, sticky="ew", padx=3, pady=3)
+            b.grid(row=0, column=len(ONGLETS) - 1 - i, sticky="ew", padx=2)
             self.boutons_onglets[cle] = b
-        onglets.columnconfigure(0, weight=1, uniform="o")
-        onglets.columnconfigure(1, weight=1, uniform="o")
+            onglets.columnconfigure(i, weight=1, uniform="o")
 
         self.zone_formulaires = tk.Frame(zone, bg=theme.BLANC)
         self.zone_formulaires.grid(row=1, column=0, sticky="nsew", padx=24, pady=(6, 10))
         self.zone_formulaires.columnconfigure(0, weight=1)
         self.lbl_message = tk.Label(zone, font=(theme.POLICE, 14, "bold"), bg=theme.BLANC, fg=theme.TURQUOISE)
-        self.lbl_message.grid(row=2, column=0, pady=(0, 12))
+        self.lbl_message.grid(row=2, column=0, pady=(0, 4))
 
         self.formulaires = {}
         self._creer_achat()
@@ -105,25 +104,36 @@ class ExpensesManagementFrame(tk.Frame):
             bloc.grid(row=0, column=col, sticky="ew", padx=(0 if col else 10, 0))
             bloc.columnconfigure(0, weight=1)
             tk.Label(bloc, text=texte.rstrip(":"), font=(theme.POLICE, 13, "bold"), bg=theme.BLANC, fg=theme.FONCE,
-                     anchor="e").grid(row=0, column=0, sticky="ew", pady=(10, 2))
+                     anchor="e").grid(row=0, column=0, sticky="ew", pady=(6, 2))
             self._champ(bloc, var).grid(row=1, column=0, sticky="ew", ipady=5)
         deux.grid(row=2, column=0, sticky="ew")
 
         self.purchase_mode_var = tk.StringVar(value="comptant")
-        modes = tk.Frame(f, bg=theme.BLANC)
+        bas = tk.Frame(f, bg=theme.BLANC)
+        bas.columnconfigure(0, weight=1, uniform="b")
+        bas.columnconfigure(1, weight=1, uniform="b")
+        bas.grid(row=4, column=0, sticky="ew")
+        # à droite : طريقة الدفع (deux boutons l'un sous l'autre)
+        bloc_mode = tk.Frame(bas, bg=theme.BLANC)
+        bloc_mode.grid(row=0, column=1, sticky="new")
+        bloc_mode.columnconfigure(0, weight=1)
+        tk.Label(bloc_mode, text=get_text("payment_mode_purchase").strip().rstrip(":"), font=(theme.POLICE, 13, "bold"),
+                 bg=theme.BLANC, fg=theme.FONCE, anchor="e").grid(row=0, column=0, sticky="ew", pady=(6, 2))
         self.boutons_modes = {}
-        for col, (valeur, cle) in enumerate((("comptant", "pay_cash"), ("credit", "pay_credit"))):
-            b = tk.Button(modes, text=get_text(cle), font=(theme.POLICE, 13, "bold"), relief="flat", bd=0, cursor="hand2",
-                          pady=4, command=lambda v=valeur: self._choisir_mode(v))
-            b.grid(row=0, column=1 - col, sticky="ew", padx=3)
+        for rang, (valeur, cle) in enumerate((("comptant", "pay_cash"), ("credit", "pay_credit")), 1):
+            b = tk.Button(bloc_mode, text=get_text(cle), font=(theme.POLICE, 12, "bold"), relief="flat", bd=0, cursor="hand2",
+                          pady=0, command=lambda v=valeur: self._choisir_mode(v))
+            b.grid(row=rang, column=0, sticky="ew", pady=(0, 3))
             self.boutons_modes[valeur] = b
-        modes.columnconfigure(0, weight=1, uniform="m")
-        modes.columnconfigure(1, weight=1, uniform="m")
-        self._ligne(f, 2, get_text("payment_mode_purchase").rstrip(":"), modes)
-
-        self.purchase_supplier_combo = self._liste(f)
+        # à gauche : المورد
+        bloc_f = tk.Frame(bas, bg=theme.BLANC)
+        bloc_f.grid(row=0, column=0, sticky="new", padx=(0, 10))
+        bloc_f.columnconfigure(0, weight=1)
+        tk.Label(bloc_f, text=get_text("select_supplier").strip().rstrip(":").lstrip(":"), font=(theme.POLICE, 13, "bold"),
+                 bg=theme.BLANC, fg=theme.FONCE, anchor="e").grid(row=0, column=0, sticky="ew", pady=(6, 2))
+        self.purchase_supplier_combo = ttk.Combobox(bloc_f, state="readonly", justify="right", font=(theme.POLICE, 13))
+        self.purchase_supplier_combo.grid(row=1, column=0, sticky="ew")
         self.purchase_supplier_combo.bind("<<ComboboxSelected>>", lambda e: self._maj_infos_achat())
-        self._ligne(f, 3, get_text("select_supplier"), self.purchase_supplier_combo)
         self.purchase_dette_label = tk.Label(f, font=(theme.POLICE, 12), bg=theme.BLANC, fg=theme.TEXTE_DISCRET, anchor="e")
         self.purchase_dette_label.grid(row=8, column=0, sticky="ew")
 
@@ -271,8 +281,10 @@ class ExpensesManagementFrame(tk.Frame):
         if fournisseur and fournisseur[2] is not None:
             dette = max(-fournisseur[2], 0)
             self.purchase_dette_label.config(text=f"{get_text('current_supplier_debt')} {format_currency(dette)}")
+            self.purchase_dette_label.grid()
         else:
             self.purchase_dette_label.config(text="")
+            self.purchase_dette_label.grid_remove()
 
     def record_product_purchase(self):
         produit = next((p for p in self.purchase_products if p[1] == self.purchase_product_combo.get()), None)
