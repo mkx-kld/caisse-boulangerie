@@ -4,6 +4,7 @@
 
 import tkinter as tk
 import traceback
+import config
 from datetime import datetime
 
 # --- Imports depuis notre nouvelle structure ---
@@ -27,7 +28,7 @@ class MainApp(tk.Tk):
     def __init__(self):
         super().__init__()
         appliquer_style_tableaux(self)  # tableaux lisibles dans tout le programme
-        self.title("برنامج الخباز")
+        self.title("برنامج الخباز" + (" — نسخة تجريبية (بيانات وهمية)" if config.DEMO else ""))
         self.attributes('-fullscreen', True)
         self.bind("<Escape>", self.quitter_plein_ecran)
         self.configure(bg="#cccccc")
@@ -134,6 +135,9 @@ class MainApp(tk.Tk):
 
 
 if __name__ == "__main__":
+    if config.DEMO and not __import__("os").path.exists(config.DB_PATH):
+        print("La base de démonstration n'existe pas encore. Lancez d'abord : python outils/remplir_demo.py")
+        exit()
     try:
         # Étape cruciale : initialise la base de données au tout premier lancement
         init_db()

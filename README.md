@@ -65,3 +65,14 @@ Pour vérifier l'affichage (boutons qui se chevauchent ou sortent de l'écran) :
 ```
 python outils/verifier_ecrans.py 1366 768
 ```
+
+## Démonstration (fausses données)
+
+Pour voir le programme avec 2 ans d'historique (ventes, crédits, fournisseurs, salaires, clôtures) :
+
+```
+python outils/remplir_demo.py     # crée data/demo/demo.db (à relancer pour repartir de zéro)
+python main.py --demo             # ouvre le programme sur la démo (admin / admin)
+```
+
+La vraie base (`data/caisse.db`) et ses sauvegardes ne sont jamais touchées.
