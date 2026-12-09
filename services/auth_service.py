@@ -6,9 +6,12 @@
 
 import hashlib
 import hmac
+import json
+import os
 import secrets
 import time
 
+import config
 from translations import get_text
 from database.db_manager import execute_query
 
@@ -21,8 +24,30 @@ BLOCAGE_SECONDES = 30   # ...le compte est bloqué 30 secondes
 # Mots de passe refusés car trop faciles à deviner
 TROP_SIMPLES = {"admin", "password", "motdepasse", "azerty", "qwerty", "boulangerie", "123456", "654321", "123123"}
 
-# Essais ratés en mémoire : {nom_utilisateur: (nombre, heure du dernier échec)}
-_echecs = {}
+# Essais ratés : {nom_utilisateur: [nombre, heure du dernier échec]}, gardés dans un fichier à côté de
+# la base. Ainsi, fermer et relancer le programme (ou changer de langue) ne remet pas le compteur à zéro.
+def _fichier_echecs():
+    return os.path.join(os.path.dirname(config.DB_PATH), "echecs_connexion.json")
+
+
+def _lire_echecs():
+    try:
+        with open(_fichier_echecs(), encoding="utf-8") as f:
+            donnees = json.load(f)
+        return donnees if isinstance(donnees, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _ecrire_echecs(echecs):
+    try:
+        os.makedirs(os.path.dirname(_fichier_echecs()), exist_ok=True)
+        with open(_fichier_echecs(), "w", encoding="utf-8") as f:
+            json.dump(echecs, f)
+    except OSError:
+        pass
+
+
 ROLES = ("admin", "vendeur")
 
 
@@ -53,18 +78,28 @@ def verifier_mot_de_passe(mot_de_passe, stocke):
 # --- Connexion ---
 def secondes_de_blocage(username):
     """Secondes restantes avant de pouvoir réessayer (0 = pas bloqué)."""
-    nombre, dernier = _echecs.get((username or "").lower(), (0, 0))
+    try:
+        nombre, dernier = _lire_echecs().get((username or "").lower(), (0, 0))
+        nombre, dernier = int(nombre), float(dernier)
+    except (TypeError, ValueError):
+        return 0
     if nombre < ESSAIS_MAX:
         return 0
-    return max(0, int(round(BLOCAGE_SECONDES - (time.monotonic() - dernier))))
+    # min() : si l'horloge de l'ordinateur recule, le blocage ne dure quand même pas plus de 30 secondes
+    return max(0, min(BLOCAGE_SECONDES, int(round(BLOCAGE_SECONDES - (time.time() - dernier)))))
 
 
 def _noter_echec(username):
     cle = (username or "").lower()
-    nombre, _ = _echecs.get(cle, (0, 0))
+    echecs = _lire_echecs()
+    try:
+        nombre = int(echecs.get(cle, (0, 0))[0])
+    except (TypeError, ValueError, IndexError):
+        nombre = 0
     if nombre >= ESSAIS_MAX:   # blocage terminé : on repart pour une nouvelle série d'essais
         nombre = 0
-    _echecs[cle] = (nombre + 1, time.monotonic())
+    echecs[cle] = [nombre + 1, time.time()]
+    _ecrire_echecs(echecs)
 
 
 def connecter(username, mot_de_passe):
@@ -86,7 +121,9 @@ def connecter(username, mot_de_passe):
     if not verifier_mot_de_passe(mot_de_passe, stocke):
         _noter_echec(username)
         return None
-    _echecs.pop((username or "").lower(), None)
+    echecs = _lire_echecs()
+    if echecs.pop((username or "").lower(), None) is not None:
+        _ecrire_echecs(echecs)
     return {'id': uid, 'username': nom, 'role': role, 'doit_changer': bool(doit_changer)}
 
 

@@ -33,7 +33,6 @@ class BaseTest(unittest.TestCase):
         # Chiffrement rapide pendant les tests (l'application garde 200 000 itérations)
         self._iterations = auth_service.ITERATIONS
         auth_service.ITERATIONS = 1000
-        auth_service._echecs.clear()   # chaque test repart sans essais ratés
         self._dossier = tempfile.TemporaryDirectory()
         self._ancien_chemin = config.DB_PATH
         config.DB_PATH = os.path.join(self._dossier.name, "test.db")

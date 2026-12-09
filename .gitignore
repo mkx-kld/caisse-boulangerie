@@ -5,3 +5,4 @@ __pycache__/
 *.rar 
 *.zip 
 data/langue.json
+data/echecs_connexion.json

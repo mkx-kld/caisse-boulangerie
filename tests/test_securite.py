@@ -2,6 +2,7 @@
 # Tests des mots de passe chiffrés, des comptes et des sauvegardes.
 
 import contextlib
+import importlib
 import io
 import os
 import sqlite3
@@ -56,10 +57,7 @@ class TestMotsDePasse(BaseTest):
 
 
 class TestBlocage(BaseTest):
-    def setUp(self):
-        super().setUp()
-        auth._echecs.clear()
-
+    # Chaque test a son propre dossier temporaire : il repart sans essais ratés.
     def test_bloque_apres_5_essais_rates(self):
         for _ in range(5):
             self.assertIsNone(auth.connecter("admin", "faux"))
@@ -70,9 +68,21 @@ class TestBlocage(BaseTest):
     def test_debloque_apres_l_attente(self):
         for _ in range(5):
             auth.connecter("admin", "faux")
-        auth._echecs["admin"] = (5, auth._echecs["admin"][1] - auth.BLOCAGE_SECONDES - 1)   # 30 s plus tard
+        echecs = auth._lire_echecs()
+        echecs["admin"] = [5, echecs["admin"][1] - auth.BLOCAGE_SECONDES - 1]   # 30 s plus tard
+        auth._ecrire_echecs(echecs)
         self.assertEqual(auth.secondes_de_blocage("admin"), 0)
         self.assertIsNotNone(auth.connecter("admin", "admin"))
+
+    def test_blocage_garde_apres_redemarrage(self):
+        """Relancer le programme (ou changer de langue) ne débloque pas le compte."""
+        for _ in range(5):
+            auth.connecter("admin", "faux")
+        iterations = auth.ITERATIONS
+        importlib.reload(auth)            # comme un redémarrage : plus rien en mémoire
+        auth.ITERATIONS = iterations
+        self.assertGreater(auth.secondes_de_blocage("admin"), 0)
+        self.assertIsNone(auth.connecter("admin", "admin"))
 
     def test_succes_remet_le_compteur_a_zero(self):
         for _ in range(4):
