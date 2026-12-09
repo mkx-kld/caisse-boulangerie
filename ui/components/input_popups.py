@@ -5,6 +5,7 @@ import tkinter as tk
 from datetime import datetime, timedelta
 import calendar
 
+import translations
 from translations import get_text
 from .base_toplevel import DynamicToplevel
 import theme
@@ -67,7 +68,7 @@ class KeyboardPopup(DynamicToplevel):
             ['ش', 'س', 'ي', 'ب', 'ل', 'ا', 'أ', 'ت', 'ن', 'م', 'ك', 'ط'],
             ['ئ', 'ء', 'ؤ', 'ر', 'لا', 'ى', 'ة', 'و', 'ز', 'ظ', 'ذ']
         ]
-        self.current_layout = 'ar'
+        self.current_layout = translations.current_language   # clavier dans la langue du programme
         
         self.draw_keyboard()
 

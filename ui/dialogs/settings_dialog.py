@@ -14,6 +14,7 @@ from .user_dialogs import UtilisateursWindow, ChangerMotDePasseWindow
 import theme
 from utils import nombre_simple
 from ui.components.messages import erreur, succes
+from ui.components.langue import bouton_langue
 
 
 class ParametresWindow(DynamicToplevel):
@@ -32,6 +33,10 @@ class ParametresWindow(DynamicToplevel):
         tk.Button(ligne, text="✏️", font=("Cairo", 14), relief="flat", command=self._calculatrice).pack(side="right", padx=(0, 8))
 
         tk.Button(cadre, text=get_text("save_button"), font=("Cairo", 16, "bold"), bg=theme.VERT, fg="white", relief="flat", command=self._enregistrer).pack(fill="x", pady=(10, 0), ipady=6)
+
+        # --- Langue ---
+        ttk.Separator(cadre, orient="horizontal").pack(fill="x", pady=20)
+        bouton_langue(cadre, font=("Cairo", 15, "bold")).pack(fill="x", ipady=5, pady=3)
 
         # --- Comptes ---
         ttk.Separator(cadre, orient="horizontal").pack(fill="x", pady=20)

@@ -17,8 +17,12 @@ from ui.vendeur_frame import VendeurFrame
 from ui.dialogs.notifications_dialog import NotificationsWindow
 from ui.components.polices import charger_polices
 from ui.components.style import appliquer_style_tableaux
+from translations import get_text, droite_a_gauche
+from ui.components.sens import activer_gauche_a_droite
 
 charger_polices()  # police Cairo livrée avec le programme
+if not droite_a_gauche():
+    activer_gauche_a_droite()  # français : tout l'écran retourné de gauche à droite
 
 class MainApp(tk.Tk):
     """
@@ -28,7 +32,7 @@ class MainApp(tk.Tk):
     def __init__(self):
         super().__init__()
         appliquer_style_tableaux(self)  # tableaux lisibles dans tout le programme
-        self.title("برنامج الخباز" + (" — نسخة تجريبية (بيانات وهمية)" if config.DEMO else ""))
+        self.title(get_text("app_title") + (get_text("app_demo_suffix") if config.DEMO else ""))
         self.attributes('-fullscreen', True)
         self.bind("<Escape>", self.quitter_plein_ecran)
         self.configure(bg="#cccccc")
@@ -117,13 +121,13 @@ class MainApp(tk.Tk):
                 
                 if jours_restants < 0:
                     self.notifications.append({
-                        'titre': "شهادة الصحة منتهية الصلاحية", 'nom': nom,
-                        'details': f"منذ {abs(jours_restants)} يوم", 'type': 'expiree'
+                        'titre': get_text("cert_expired_title"), 'nom': nom,
+                        'details': get_text("cert_expired_details").format(n=abs(jours_restants)), 'type': 'expiree'
                     })
                 elif jours_restants <= 30:
                     self.notifications.append({
-                        'titre': "شهادة الصحة تنتهي قريبا", 'nom': nom,
-                        'details': f"في غضون {jours_restants} يوم", 'type': 'alerte'
+                        'titre': get_text("cert_soon_title"), 'nom': nom,
+                        'details': get_text("cert_soon_details").format(n=jours_restants), 'type': 'alerte'
                     })
             except (ValueError, TypeError):
                 # Ignore les dates mal formatées dans la base de données

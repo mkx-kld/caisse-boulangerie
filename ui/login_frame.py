@@ -10,6 +10,7 @@ from services.auth_service import connecter, secondes_de_blocage
 from .dialogs.user_dialogs import ChangerMotDePasseWindow
 import theme
 from ui.components.messages import avertir, erreur
+from ui.components.langue import bouton_langue
 
 class LoginFrame(tk.Frame):
     def __init__(self, parent, controller):
@@ -19,6 +20,9 @@ class LoginFrame(tk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
         
+        # Choix de la langue, en haut de l'écran de connexion
+        bouton_langue(self).place(relx=0.02, rely=0.03)
+
         login_card = tk.Frame(self, bg=theme.BLANC, bd=1, relief="solid", highlightbackground="#d0d0d0", highlightthickness=1)
         login_card.grid(row=0, column=0)
 

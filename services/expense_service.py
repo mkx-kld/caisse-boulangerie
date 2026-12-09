@@ -130,7 +130,7 @@ class ExpenseService:
         if not employe:
             return False, get_text("employee_not_found")
             
-        description = f"دفع راتب: {employe[0]}"
+        description = get_text("salary_description").format(nom=employe[0])
         montant_negatif = -abs(float(montant))
         
         query = "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?)"

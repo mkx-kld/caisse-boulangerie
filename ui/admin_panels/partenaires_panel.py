@@ -231,7 +231,8 @@ class PartenairesPanel(tk.Frame):
         for row in self.partners_tree.get_children(): self.partners_tree.delete(row)
         partenaires = execute_query("SELECT id, nom, type_partenaire, solde_credit FROM partenaires ORDER BY nom", fetch='all') or []
         for p_id, nom, p_type, solde in partenaires:
-            type_ar = self.type_reverse_map.get(p_type, p_type)
+            type_ar = get_text("partner_type_private_client") if p_type == "client_particulier" \
+                else self.type_reverse_map.get(p_type, p_type)
             # Solde positif = le client nous doit de l'argent (créance pour nous)
             # Solde négatif = nous devons de l'argent au fournisseur (dette pour nous)
             tag = 'creance' if solde > 0 else ('dette' if solde < 0 else '')

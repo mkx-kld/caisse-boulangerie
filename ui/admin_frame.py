@@ -57,12 +57,12 @@ class AdminFrame(tk.Frame):
         btn_config = {'font': (theme.POLICE, 12, "bold"), 'fg': 'white', 'activeforeground': 'white', 'padx': 0,
                       'relief': 'flat', 'bd': 0, 'pady': 6, 'cursor': 'hand2'}
         boutons = [
-            ("🛒 واجهة البيع", theme.VERT, self.afficher_vendeur),
-            ("📦 المنتجات", theme.BLEU, self.afficher_produits),
-            ("📈 المخزون", theme.VIOLET_NAV, self.afficher_stock),
-            ("🤝 الشركاء", theme.TURQUOISE, self.afficher_partenaires),
-            ("👷 الموظفين", theme.ORANGE, self.afficher_employes),
-            ("📊 النشاط اليومي", theme.ROUGE, self.afficher_activites),
+            (get_text("admin_sales_button"), theme.VERT, self.afficher_vendeur),
+            (get_text("products_page_button"), theme.BLEU, self.afficher_produits),
+            (get_text("stock_page_button"), theme.VIOLET_NAV, self.afficher_stock),
+            (get_text("partners_page_button"), theme.TURQUOISE, self.afficher_partenaires),
+            (get_text("employees_page_button"), theme.ORANGE, self.afficher_employes),
+            (get_text("activity_page_button"), theme.ROUGE, self.afficher_activites),
             (get_text("stats_button"), theme.INDIGO_NAV, self.afficher_stats),
             (get_text("closures_history_button"), theme.FONCE, self.afficher_clotures),
             (get_text("settings_button"), theme.BARRE, self.ouvrir_parametres),

@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from services.sales_service import SalesService
-from translations import get_text
+from translations import get_text, droite_a_gauche
 from utils import format_currency, nombre_simple
 from ui.components.icones import image_produit
 import theme
@@ -48,7 +48,7 @@ class ProductPanel(tk.Frame):
         self.canvas.configure(yscrollcommand=barre.set)
 
         self.grille = tk.Frame(self.canvas, bg=theme.FOND)
-        self.fenetre_grille = self.canvas.create_window((0, 0), window=self.grille, anchor="ne")
+        self.fenetre_grille = self.canvas.create_window((0, 0), window=self.grille, anchor="ne" if droite_a_gauche() else "nw")
         self.canvas.bind("<Configure>", self._on_resize)
         self.grille.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         # Molette de la souris
@@ -135,7 +135,8 @@ class ProductPanel(tk.Frame):
         return carte
 
     def _on_resize(self, event):
-        self.canvas.coords(self.fenetre_grille, event.width, 0)  # grille collée à droite (lecture arabe)
+        # grille collée à droite en arabe, à gauche en français
+        self.canvas.coords(self.fenetre_grille, event.width if droite_a_gauche() else 0, 0)
         self._placer_cartes()
 
     def _placer_cartes(self):

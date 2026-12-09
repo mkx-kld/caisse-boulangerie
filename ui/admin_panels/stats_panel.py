@@ -13,7 +13,7 @@ from datetime import date, timedelta
 
 import theme
 from services import stats_service as st
-from translations import get_text
+from translations import get_text, droite_a_gauche
 from ui.components.style import carte, tableau, titre, vider
 from utils import format_currency, nombre_simple
 
@@ -242,11 +242,13 @@ class StatsPanel(tk.Frame):
                             activebackground=theme.FOND, disabledforeground=theme.BORDURE, width=3, cursor="hand2",
                             highlightthickness=1, highlightbackground=theme.BORDURE)
         self.btn_avant = tk.Button(nav, text="←", command=lambda: self.deplacer(-1), **style_fleche)
-        self.btn_avant.pack(side="left")
         self.lbl_periode = tk.Label(nav, font=(theme.POLICE, 15, "bold"), bg=theme.FOND, fg=theme.FONCE, width=20)
-        self.lbl_periode.pack(side="left", padx=6)
         self.btn_apres = tk.Button(nav, text="→", command=lambda: self.deplacer(1), **style_fleche)
-        self.btn_apres.pack(side="left")
+        # Dans les deux langues : ← (passé) à gauche, → (futur) à droite.
+        # En français l'écran est retourné (ui/components/sens.py) : on les range dans l'autre ordre.
+        ordre = [self.btn_avant, self.lbl_periode, self.btn_apres]
+        for w in (ordre if droite_a_gauche() else reversed(ordre)):
+            w.pack(side="left", padx=6 if w is self.lbl_periode else 0)
 
     def _tuiles(self):
         rang = tk.Frame(self, bg=theme.FOND)

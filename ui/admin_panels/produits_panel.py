@@ -205,7 +205,7 @@ class ProduitsPanel(tk.Frame):
             self.ingredient_var.set(ing_name)
             self.qte_ingredient_var.set(ing_qte)
         else:
-            self.ingredient_var.set("(لا يوجد)")
+            self.ingredient_var.set(get_text("no_ingredient"))
             self.qte_ingredient_var.set("")
         
         afficher_photo(self.photo_label, self.photo_path)
@@ -282,7 +282,7 @@ class ProduitsPanel(tk.Frame):
         self.photo_path = None
         self.nom_var.set(""); self.prix_vente_var.set(""); self.prix_achat_var.set("")
         self.categorie_var.set(""); self.type_var.set(""); self.origine_var.set("")
-        self.mode_gestion_var.set(""); self.ingredient_var.set("(لا يوجد)"); self.qte_ingredient_var.set("")
+        self.mode_gestion_var.set(""); self.ingredient_var.set(get_text("no_ingredient")); self.qte_ingredient_var.set("")
         
         afficher_photo(self.photo_label, None)
 

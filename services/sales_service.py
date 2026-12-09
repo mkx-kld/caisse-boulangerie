@@ -7,6 +7,7 @@ from datetime import datetime
 
 from database.db_manager import execute_query, transaction
 from services.stock_service import retirer_stock, remettre_stock
+from translations import get_text
 
 
 class SalesService:
@@ -80,7 +81,7 @@ class SalesService:
                 "SELECT p.nom, dv.quantite FROM details_vente dv JOIN produits p ON p.id = dv.produit_id WHERE dv.vente_id = ?",
                 (vente_id,), fetch='all'
             ) or []
-            details_str = "، ".join([f"{qte}x {nom}" for nom, qte in details_list])
+            details_str = get_text("list_separator").join([f"{qte}x {nom}" for nom, qte in details_list])
             sales_history.append({
                 "id": vente_id,
                 "heure": heure.split('.')[0],

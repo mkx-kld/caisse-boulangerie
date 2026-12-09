@@ -1,6 +1,11 @@
 # Caisse Boulangerie
 
-Application de caisse pour une boulangerie (Python + Tkinter + SQLite), interface en arabe.
+Application de caisse pour une boulangerie (Python + Tkinter + SQLite), en **arabe** ou en **français**.
+Bouton « 🌐 » sur l'écran de connexion (et dans les Paramètres) : le programme redémarre dans l'autre langue
+et garde ce choix. Les noms des produits et des catégories restent tels que la boulangerie les a écrits.
+
+Pour un nouveau texte : l'ajouter dans `translations.py`, en arabe ET en français (un test le vérifie).
+Les écrans sont construits de droite à gauche ; en français, `ui/components/sens.py` les retourne tout seul.
 Deux rôles : **admin** et **vendeur**.
 
 ## Installation
