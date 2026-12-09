@@ -20,3 +20,15 @@ def format_currency(value):
     else:
         texte = f"{montant:,.2f}"
     return f"{texte.replace(',', ' ')} {symbol}"
+
+
+def lire_nombre(texte, decimales=2):
+    """
+    Lit un nombre tapé par l'utilisateur : chiffres uniquement, virgule ou point,
+    espaces ignorés, au plus `decimales` chiffres après la virgule.
+    Refuse les négatifs, "nan", "inf", "1e9"...  Renvoie un float, ou None si invalide.
+    """
+    import re
+    texte = (texte or "").replace(" ", "").replace(",", ".")
+    motif = r"\d+" if decimales == 0 else rf"\d+(\.\d{{1,{decimales}}})?"
+    return float(texte) if re.fullmatch(motif, texte) else None

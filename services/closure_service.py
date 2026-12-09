@@ -106,3 +106,44 @@ def enregistrer_cloture(type_cloture, vendeur_id, chiffres, montant_compte):
          chiffres['solde_final'], round(montant_compte, 2), ecart)
     )
     return ecart if ok else None
+
+
+def lister_clotures(date_debut, date_fin, vendeur_id=None):
+    """
+    Historique des clôtures entre deux dates (incluses), les plus récentes en premier.
+    Renvoie une liste de dictionnaires.
+    """
+    query = """
+        SELECT c.id, c.date_cloture, c.type_cloture, c.vendeur_id, u.username,
+               c.fonds_de_caisse, c.total_ventes, c.encaissements, c.total_depenses, c.pertes,
+               c.montant_attendu, c.montant_compte, c.ecart
+        FROM clotures c
+        LEFT JOIN users u ON c.vendeur_id = u.id
+        WHERE date(c.date_cloture) BETWEEN ? AND ?
+    """
+    params = [date_debut, date_fin]
+    if vendeur_id is not None:
+        query += " AND c.vendeur_id = ?"
+        params.append(vendeur_id)
+    query += " ORDER BY c.date_cloture DESC, c.id DESC"
+
+    colonnes = ("id", "date_cloture", "type_cloture", "vendeur_id", "nom_vendeur",
+                "fonds_de_caisse", "total_ventes", "encaissements", "total_depenses", "pertes",
+                "solde_final", "montant_compte", "ecart")
+    return [dict(zip(colonnes, row)) for row in execute_query(query, tuple(params), fetch='all') or []]
+
+
+def resumer_clotures(clotures):
+    """Totaux pour le bas de l'écran : nombre de clôtures, total des écarts, total manquant, total en trop."""
+    ecarts = [c['ecart'] or 0 for c in clotures]
+    return {
+        "nombre": len(clotures),
+        "total_ecart": round(sum(ecarts), 2),
+        "total_manque": round(sum(e for e in ecarts if e < 0), 2),
+        "total_trop": round(sum(e for e in ecarts if e > 0), 2),
+    }
+
+
+def lister_vendeurs():
+    """Utilisateurs pouvant faire une clôture : (id, nom)."""
+    return execute_query("SELECT id, username FROM users ORDER BY username", fetch='all') or []

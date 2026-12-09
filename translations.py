@@ -337,6 +337,30 @@ TEXTS = {
         "cash_count_confirm": "✔️ تأكيد وإغلاق",
         "closure_save_error": "لم يتم حفظ الإغلاق. الرجاء إعادة المحاولة.",
 
+        # --- Historique des clôtures (admin) ---
+        "closures_history_button": "🧾 سجل الإغلاقات",
+        "closures_history_title": "سجل إغلاقات الصندوق",
+        "filter_seller": "البائع:",
+        "all_sellers": "الكل",
+        "closure_type_service": "نهاية الخدمة",
+        "closure_type_day": "نهاية اليوم",
+        "col_expected": "المبلغ المتوقع",
+        "col_counted": "المبلغ المعدود",
+        "col_difference": "الفرق",
+        "closures_count": "عدد الإغلاقات",
+        "total_missing": "مجموع النقص",
+        "total_extra": "مجموع الزيادة",
+        "closures_hint": "انقر مرتين على إغلاق لعرض التفاصيل",
+
+        # --- Achat de produit (vendeur) ---
+        "payment_mode_purchase": "طريقة الدفع:",
+        "pay_cash": "💵 نقدًا (من الصندوق)",
+        "pay_credit": "📒 بالدين (عند المورد)",
+        "no_supplier_option": "(بدون مورد)",
+        "purchase_need_supplier": "اختر المورد للشراء بالدين.",
+        "purchase_total_label": "المجموع:",
+        "current_supplier_debt": "الدين الحالي للمورد:",
+
         # --- Paramètres admin ---
         "settings_button": "⚙️ الإعدادات",
         "settings_title": "الإعدادات",

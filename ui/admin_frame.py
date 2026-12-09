@@ -9,6 +9,7 @@ from .admin_panels.employes_panel import EmployesPanel
 from .admin_panels.activites_panel import ActivitesPanel
 from .admin_panels.stock_panel import StockPanel
 from .admin_panels.partenaires_panel import PartenairesPanel
+from .admin_panels.clotures_panel import CloturesPanel
 # On importe aussi le frame vendeur pour l'inclure dans l'interface admin
 from .vendeur_frame import VendeurFrame
 from .dialogs.settings_dialog import ParametresWindow
@@ -43,6 +44,7 @@ class AdminFrame(tk.Frame):
         self.frames["activites"] = ActivitesPanel(self.content, self)
         self.frames["stock"] = StockPanel(self.content, self)
         self.frames["partenaires"] = PartenairesPanel(self.content, self)
+        self.frames["clotures"] = CloturesPanel(self.content, self)
 
         for frame in self.frames.values():
             frame.grid(row=0, column=0, sticky="nsew")
@@ -56,12 +58,18 @@ class AdminFrame(tk.Frame):
         tk.Button(self.menu, text="🤝 الشركاء", bg="#16a085", **btn_config, command=self.afficher_partenaires).pack(side="right", padx=10, pady=5)
         tk.Button(self.menu, text="👷 الموظفين", bg="#f39c12", **btn_config, command=self.afficher_employes).pack(side="right", padx=10, pady=5)
         tk.Button(self.menu, text="📊 النشاط اليومي", bg="#c0392b", **btn_config, command=self.afficher_activites).pack(side="right", padx=10, pady=5)
+        tk.Button(self.menu, text=get_text("closures_history_button"), bg="#2c3e50", **btn_config, command=self.afficher_clotures).pack(side="right", padx=10, pady=5)
         tk.Button(self.menu, text=get_text("settings_button"), bg="#34495e", **btn_config, command=self.ouvrir_parametres).pack(side="left", padx=10, pady=5)
 
 
         # Afficher la page par défaut au lancement
         self.afficher_vendeur()
     
+    def afficher_clotures(self):
+        """Historique des clôtures de caisse (écarts)."""
+        self.frames["clotures"].charger_donnees()
+        self.frames["clotures"].tkraise()
+
     def ouvrir_parametres(self):
         """Réglages admin : fond de caisse."""
         ParametresWindow(self).show()

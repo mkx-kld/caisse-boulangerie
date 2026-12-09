@@ -17,7 +17,8 @@ from database.init_db import init_db
 from services.sales_service import SalesService
 from services.partner_service import PartnerService
 from services.expense_service import ExpenseService
-from services.closure_service import calculer_cloture, calculer_ecart, enregistrer_cloture, enregistrer_invendus
+from services.closure_service import (calculer_cloture, calculer_ecart, enregistrer_cloture, enregistrer_invendus,
+                                     lister_clotures, resumer_clotures)
 from services.settings_service import get_fonds_de_caisse, set_fonds_de_caisse
 from services.stock_service import verifier_stock
 from utils import format_currency
@@ -184,6 +185,66 @@ class TestAchats(BaseTest):
         sucre = self.produit("Sucre", type_='consommation')
         ExpenseService.record_product_purchase(sucre, 2, 75, None, ADMIN_ID)
         self.assertEqual(self.sql("SELECT SUM(montant) FROM transactions")[0][0][0], -150)
+
+
+class TestAchatVendeur(BaseTest):
+    def test_achat_comptant_chez_un_fournisseur(self):
+        farine = self.produit("Farine", type_='consommation')
+        fournisseur = self.partenaire("Minoterie", 'fournisseur', solde=-300)
+
+        ok, _ = ExpenseService.record_product_purchase(farine, 2.5, 80, fournisseur, ADMIN_ID, paye_comptant=True)
+
+        self.assertTrue(ok)
+        self.assertAlmostEqual(self.stock(farine), 2.5)
+        self.assertEqual(self.solde(fournisseur), -300)        # sa dette ne change pas
+        c = calculer_cloture(AUJOURDHUI, fonds_de_caisse=0)
+        self.assertEqual(c['total_depenses'], -200)            # 2.5 x 80 sortis de la caisse
+        self.assertEqual(c['solde_final'], -200)
+
+    def test_achat_a_credit_ne_sort_pas_d_argent(self):
+        farine = self.produit("Farine", type_='consommation')
+        fournisseur = self.partenaire("Minoterie", 'fournisseur')
+
+        ExpenseService.record_product_purchase(farine, 10, 50, fournisseur, ADMIN_ID, paye_comptant=False)
+
+        self.assertEqual(self.solde(fournisseur), -500)
+        self.assertEqual(calculer_cloture(AUJOURDHUI, fonds_de_caisse=0)['solde_final'], 0)
+
+    def test_achat_a_credit_sans_fournisseur_refuse(self):
+        farine = self.produit("Farine", type_='consommation')
+        ok, _ = ExpenseService.record_product_purchase(farine, 1, 50, None, ADMIN_ID, paye_comptant=False)
+        self.assertFalse(ok)
+        self.assertEqual(self.stock(farine), 0)
+
+    def test_quantite_invalide_refusee(self):
+        farine = self.produit("Farine", type_='consommation')
+        self.assertFalse(ExpenseService.record_product_purchase(farine, 0, 50, None, ADMIN_ID)[0])
+        self.assertFalse(ExpenseService.record_product_purchase(farine, 1, -5, None, ADMIN_ID)[0])
+
+    def test_liste_produits_achetables(self):
+        self.produit("Farine", type_='consommation')
+        self.produit("Baguette", prix=15)                                    # fabriquée : pas achetable
+        _, coca = self.sql("INSERT INTO produits (nom, prix, type, origine) VALUES ('Coca', 60, 'vente', 'achete')")
+        noms = [p[1] for p in ExpenseService.get_purchasable_products()]
+        self.assertEqual(noms, ["Coca", "Farine"])
+
+
+class TestHistoriqueClotures(BaseTest):
+    def test_liste_filtre_et_totaux(self):
+        c = calculer_cloture(AUJOURDHUI, fonds_de_caisse=5000)          # attendu 5000
+        enregistrer_cloture('service', 2, c, 4950)                        # ali    : -50
+        enregistrer_cloture('service', 3, c, 5020)                        # fatima : +20
+        enregistrer_cloture('journee', 1, c, 5000)                        # juste
+
+        toutes = lister_clotures(AUJOURDHUI, AUJOURDHUI)
+        self.assertEqual(len(toutes), 3)
+        self.assertEqual(toutes[0]['type_cloture'], 'journee')           # la plus récente d'abord
+        self.assertEqual(resumer_clotures(toutes), {"nombre": 3, "total_ecart": -30, "total_manque": -50, "total_trop": 20})
+
+        ali = lister_clotures(AUJOURDHUI, AUJOURDHUI, vendeur_id=2)
+        self.assertEqual([(x['nom_vendeur'], x['ecart']) for x in ali], [("ali", -50)])
+
+        self.assertEqual(lister_clotures("2000-01-01", "2000-01-31"), [])
 
 
 class TestCloture(BaseTest):

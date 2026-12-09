@@ -191,7 +191,7 @@ class StockPanel(tk.Frame):
         for row in self.produits_tree.get_children(): self.produits_tree.delete(row)
         produits = execute_query("SELECT id, nom, stock FROM produits ORDER BY nom", fetch='all') or []
         for pid, nom, stock in produits:
-            self.produits_tree.insert("", "end", iid=pid, values=(int(stock or 0), nom))
+            self.produits_tree.insert("", "end", iid=pid, values=(f"{(stock or 0):g}", nom))
 
     def charger_historique(self):
         for row in self.historique_tree.get_children(): self.historique_tree.delete(row)
@@ -200,7 +200,7 @@ class StockPanel(tk.Frame):
         historique = execute_query(query, (self.selected_produit['id'],), fetch='all') or []
         for date, qte, user in historique:
             date_formattee = datetime.fromisoformat(date).strftime('%Y-%m-%d %H:%M')
-            self.historique_tree.insert("", "end", values=(user or "N/A", int(qte), date_formattee))
+            self.historique_tree.insert("", "end", values=(user or "N/A", f"{(qte or 0):g}", date_formattee))
             
     def open_popup(self, popup_class, target_var):
         new_value = popup_class(self, initial_value=target_var.get()).show()
