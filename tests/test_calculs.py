@@ -14,7 +14,7 @@ from datetime import datetime
 
 import config
 from database.init_db import init_db
-from services import auth_service
+from services import auth_service, journal_service
 from services.sales_service import SalesService
 from services.partner_service import PartnerService
 from services.expense_service import ExpenseService
@@ -42,6 +42,7 @@ class BaseTest(unittest.TestCase):
     def tearDown(self):
         auth_service.ITERATIONS = self._iterations
         config.DB_PATH = self._ancien_chemin
+        journal_service.fermer()     # sinon Windows refuse d'effacer le dossier (journal encore ouvert)
         self._dossier.cleanup()
 
     # --- Petits outils ---

@@ -14,6 +14,7 @@ from .admin_panels.stats_panel import StatsPanel
 # On importe aussi le frame vendeur pour l'inclure dans l'interface admin
 from .vendeur_frame import VendeurFrame
 from .dialogs.settings_dialog import ParametresWindow
+from .dialogs.site_dialogs import MiseAJourWindow
 from translations import get_text
 import theme
 
@@ -78,6 +79,18 @@ class AdminFrame(tk.Frame):
 
         # Afficher la page par défaut au lancement
         self.afficher_vendeur()
+
+    def montrer_bandeau_maj(self, info):
+        """Bandeau en bas de l'écran admin : une nouvelle version du programme est disponible."""
+        if getattr(self, "bandeau_maj", None):
+            self.bandeau_maj.destroy()
+        self.bandeau_maj = tk.Frame(self, bg=theme.TURQUOISE)
+        self.bandeau_maj.grid(row=2, column=0, sticky="ew")
+        tk.Label(self.bandeau_maj, text=get_text("update_banner").format(version=info["version"]),
+                 font=(theme.POLICE, 13, "bold"), bg=theme.TURQUOISE, fg="white").pack(side="right", padx=16, pady=4)
+        tk.Button(self.bandeau_maj, text=get_text("update_banner_button"), font=(theme.POLICE, 12, "bold"),
+                  bg="white", fg=theme.TURQUOISE, relief="flat", padx=14, cursor="hand2",
+                  command=lambda: MiseAJourWindow(self, info).show()).pack(side="right", pady=4)
     
     def _montrer(self, cle):
         """Met un panneau au premier plan et retient lequel (pour le lecteur de codes-barres)."""

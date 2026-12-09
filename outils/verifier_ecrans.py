@@ -91,6 +91,7 @@ from ui.dialogs.employee_dialogs import EmployeDetailsWindow
 from ui.dialogs.partner_dialogs import GererTarifsPartenaireWindow
 from ui.dialogs.settings_dialog import ParametresWindow
 from ui.dialogs.materiel_dialog import MaterielWindow
+from ui.dialogs.site_dialogs import SignalerWindow, MiseAJourWindow
 from ui.dialogs.user_dialogs import UtilisateursWindow, ChangerMotDePasseWindow, NouvelUtilisateurWindow
 from ui.dialogs.closure_dialogs import ComptageCaisseWindow, InvendusWindow, DemandeClotureWindow, RapportClotureWindow
 from ui.dialogs.credit_dialogs import RecordPaymentDialog, PanierPartenaireWindow, CreateOrEditPrivateClientDialog
@@ -108,6 +109,8 @@ fabriques = {
  "Tarifs": lambda: GererTarifsPartenaireWindow(a.frames["partenaires"], 1, 'فندق الأوراس', 'client_pro'),
  "Parametres": lambda: ParametresWindow(a),
  "Materiel": lambda: MaterielWindow(a),
+ "Signaler": lambda: SignalerWindow(a),
+ "MiseAJour": lambda: MiseAJourWindow(a, {"version": "1.0.1", "notes": ["Nouveauté une", "Nouveauté deux"]}),
  "Utilisateurs": lambda: UtilisateursWindow(a, 1),
  "ChangerMdp": lambda: ChangerMotDePasseWindow(a, 1),
  "NouvelUtilisateur": lambda: NouvelUtilisateurWindow(a),

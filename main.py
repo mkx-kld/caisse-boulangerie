@@ -21,7 +21,9 @@ from translations import get_text, droite_a_gauche
 from ui.components.sens import activer_gauche_a_droite
 from ui.components.ecoute_materiel import EcouteMateriel
 from ui.components.messages import avertir
-from services import materiel_service
+from services import materiel_service, journal_service, site_service
+import threading
+import time
 
 charger_polices()  # police Cairo livrée avec le programme
 if not droite_a_gauche():
@@ -34,6 +36,8 @@ class MainApp(tk.Tk):
     """
     def __init__(self):
         super().__init__()
+        journal_service.installer(self)     # toute erreur imprévue est notée dans data/journal_erreurs.txt
+        self._derniere_alerte_erreur = 0
         appliquer_style_tableaux(self)  # tableaux lisibles dans tout le programme
         self.title(get_text("app_title") + (get_text("app_demo_suffix") if config.DEMO else ""))
         self.attributes('-fullscreen', True)
@@ -67,6 +71,10 @@ class MainApp(tk.Tk):
 
         # Lecteur de codes-barres (USB ou COM) et erreurs de l'imprimante / de l'afficheur
         self.ecoute_materiel = EcouteMateriel(self, self.code_barre_lu)
+
+        # Nouvelle version sur patpa.space ? Au démarrage puis toutes les 6 heures (dans un fil à part)
+        self.maj_disponible = None
+        self.after(5000, self.chercher_mise_a_jour)
 
     def show_frame(self, page_name, check_notifications=False):
         """
@@ -129,6 +137,26 @@ class MainApp(tk.Tk):
         else:
             self.bell()
             avertir(self, get_text("barcode_unknown").format(code=code))
+
+    def sur_erreur(self):
+        """Une erreur imprévue dans un écran : on prévient (au plus une fois par minute)."""
+        if time.monotonic() - self._derniere_alerte_erreur > 60:
+            self._derniere_alerte_erreur = time.monotonic()
+            avertir(self, get_text("error_occurred"))
+
+    def chercher_mise_a_jour(self):
+        resultat = []
+        threading.Thread(target=lambda: resultat.append(site_service.verifier()), daemon=True, name="maj").start()
+
+        def attendre():
+            if not resultat:
+                self.after(500, attendre)
+                return
+            self.maj_disponible = resultat[0]
+            if self.maj_disponible:
+                self.frames["AdminFrame"].montrer_bandeau_maj(self.maj_disponible)
+        self.after(500, attendre)
+        self.after(6 * 3600 * 1000, self.chercher_mise_a_jour)
 
     def quitter_plein_ecran(self, event=None):
         """Permet de sortir du mode plein écran avec la touche 'Echap'."""
