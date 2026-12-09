@@ -71,10 +71,19 @@ def copie_de_developpement(racine=RACINE):
     return os.path.isdir(os.path.join(racine, ".git"))
 
 
-def _lire(url, timeout=15):
+MAX_INFO = 64 * 1024                 # version.json
+MAX_ARCHIVE = 100 * 1024 * 1024      # zip téléchargé
+MAX_DECOMPRESSE = 300 * 1024 * 1024  # zip une fois décompressé
+
+
+def _lire(url, timeout=15, max_octets=MAX_INFO):
+    """Lit une adresse, mais jamais plus de max_octets (un site piraté ne peut pas remplir le disque)."""
     requete = urllib.request.Request(url, headers={"User-Agent": AGENT, "Cache-Control": "no-cache"})
     with urllib.request.urlopen(requete, timeout=timeout) as reponse:
-        return reponse.read()
+        contenu = reponse.read(max_octets + 1)
+    if len(contenu) > max_octets:
+        raise ValueError(f"réponse trop grande ({url})")
+    return contenu
 
 
 # ---------------------------------------------------------------------------
@@ -135,7 +144,7 @@ def preparer(info, racine=RACINE, progres=lambda texte: None):
         os.makedirs(dossier_maj, exist_ok=True)
         nom = os.path.basename(str(info["fichier"]))        # jamais de « ../ » venu du site
         progres(t("update_downloading").format(version=info["version"]))
-        contenu = _lire(f"{SITE}/static/caisse/{nom}", timeout=120)
+        contenu = _lire(f"{SITE}/static/caisse/{nom}", timeout=120, max_octets=MAX_ARCHIVE)
         if not signature_valide(contenu, info.get("signature")):
             journal_service.noter(f"Mise à jour {info.get('version')} refusée : signature absente ou fausse")
             return t("update_unsigned")
@@ -152,6 +161,8 @@ def preparer(info, racine=RACINE, progres=lambda texte: None):
                 chemin = os.path.realpath(os.path.join(neuf, membre))
                 if not chemin.startswith(os.path.realpath(neuf) + os.sep) or membre.split("/")[0] == "data":
                     return t("update_corrupt")            # rien hors du dossier, jamais data/
+            if sum(m.file_size for m in z.infolist()) > MAX_DECOMPRESSE:
+                return t("update_corrupt")
             z.extractall(neuf)
         if not os.path.exists(os.path.join(neuf, "main.py")) or not os.path.exists(os.path.join(neuf, "VERSION")):
             return t("update_incomplete")
@@ -164,7 +175,8 @@ def preparer(info, racine=RACINE, progres=lambda texte: None):
                                       capture_output=True, text=True,
                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             if resultat.returncode != 0:
-                journal_service.noter(f"pip a échoué pendant la mise à jour : {resultat.stderr[-2000:]}")
+                journal_service.noter("pip a échoué pendant la mise à jour : "
+                                      + journal_service.nettoyer(resultat.stderr[-2000:]))
                 return t("update_tools_failed")
     except ERREURS as e:
         journal_service.noter(f"Mise à jour {info.get('version')} : téléchargement impossible ({e!r})")

@@ -162,6 +162,18 @@ class TestJournal(BaseTest):
         self.assertTrue(journal_service.fichier_journal().startswith(os.path.dirname(__import__("config").DB_PATH)))
 
 
+class TestNettoyage(unittest.TestCase):
+    def test_rien_de_personnel_dans_le_journal_envoye(self):
+        perso = os.path.expanduser("~")
+        texte = journal_service.nettoyer(
+            f'File "{perso}\\caisse\\main.py"\nC:\\Users\\Fatima\\Bureau\n'
+            "https://jean:SECRET1@pypi.exemple.com/simple?token=SECRET2\n"
+            "contact boulangerie.test@mail.com password=SECRET3")
+        for interdit in ("SECRET1", "SECRET2", "SECRET3", "Fatima", "boulangerie.test@mail.com", perso):
+            self.assertNotIn(interdit, texte)
+        self.assertIn("main.py", texte)                       # le détail technique reste lisible
+
+
 class TestMiseAJour(BaseSite):
     def test_nouvelle_version_vue(self):
         self.site.publier("1.0.1", {"main.py": "x", "VERSION": "1.0.1"})
@@ -205,6 +217,16 @@ class TestMiseAJour(BaseSite):
         self.site.publier("1.0.1", {"main.py": "x", "VERSION": "1.0.1", "data/caisse.db": "vide"})
         info = site_service.verifier(self.racine)
         self.assertEqual(site_service.preparer(info, self.racine), translations.get_text("update_corrupt"))
+
+    def test_reponse_trop_grande_refusee(self):
+        self.site.fichiers["/static/caisse/version.json"] = b" " * (site_service.MAX_INFO + 10)
+        self.assertIsNone(site_service.verifier(self.racine))
+
+    def test_zip_qui_gonfle_refuse(self):
+        self.site.publier("1.0.1", {"main.py": "x", "VERSION": "1.0.1", "gros.bin": "0" * 2_000_000})
+        info = site_service.verifier(self.racine)
+        with unittest.mock.patch.object(site_service, "MAX_DECOMPRESSE", 1_000_000):
+            self.assertEqual(site_service.preparer(info, self.racine), translations.get_text("update_corrupt"))
 
     def test_version_incomplete_refusee(self):
         self.site.publier("1.0.1", {"VERSION": "1.0.1"})

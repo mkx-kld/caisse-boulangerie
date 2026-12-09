@@ -84,7 +84,25 @@ def lire(caracteres_max=40_000):
                 morceaux.append(f.read())
         except OSError:
             pass
-    return "".join(morceaux)[-caracteres_max:]
+    return nettoyer("".join(morceaux)[-caracteres_max:])
+
+
+def nettoyer(texte):
+    """Retire du journal ce qui pourrait être personnel avant de l'envoyer :
+    nom de la session Windows (dans les chemins), identifiants ou paramètres dans les adresses,
+    adresses e-mail, mots de passe ou clés écrits par une bibliothèque."""
+    import re
+    dossier_perso = os.path.expanduser("~")
+    for forme in {dossier_perso, dossier_perso.replace("\\", "/")}:
+        if len(forme) > 3:
+            texte = re.sub(re.escape(forme), "%USERPROFILE%", texte, flags=re.IGNORECASE)
+    texte = re.sub(r"(?i)\b(users|utilisateurs)([\\/])[^\\/\s\"']+", r"\1\2…", texte)
+    texte = re.sub(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s@]+@", r"\1…@", texte)       # https://nom:secret@…
+    texte = re.sub(r"(?i)(https?://[^\s?\"']+)\?[^\s\"']*", r"\1?…", texte)      # paramètres d'adresse
+    texte = re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "…@…", texte)                      # e-mails
+    texte = re.sub(r"(?i)\b(password|passwd|mot_de_passe|mdp|token|secret|api[_-]?key|cle)\b(\s*[=:]\s*)\S+",
+                   r"\1\2…", texte)
+    return texte
 
 
 def description_ordinateur():
