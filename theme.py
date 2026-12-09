@@ -22,6 +22,7 @@ TURQUOISE = "#16a085"     # paiements, solde final
 ORANGE = "#f39c12"        # dépenses
 ORANGE_FONCE = "#e67e22"  # fermer la caisse
 VIOLET_NAV = "#8e44ad"    # menu Stock uniquement (jamais pour un bouton d'action)
+INDIGO_NAV = "#3f51b5"    # menu Statistiques uniquement
 
 # --- Textes et barres ---
 FONCE = "#2c3e50"         # titres, barres de totaux

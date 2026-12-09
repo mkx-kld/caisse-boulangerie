@@ -72,7 +72,7 @@ def verifier(racine, ecran):
 total = 0
 DEJA = set()
 app.show_frame("AdminFrame"); a = app.frames["AdminFrame"]
-for n in ("afficher_vendeur","afficher_produits","afficher_stock","afficher_partenaires","afficher_employes","afficher_activites","afficher_clotures"):
+for n in ("afficher_vendeur","afficher_produits","afficher_stock","afficher_partenaires","afficher_employes","afficher_activites","afficher_stats","afficher_clotures"):
     getattr(a, n)(); app.update(); total += verifier(app, n)
 v = a.frames["vendeur"]
 v.cart_panel.add_item_to_cart({'id': 1, 'nom': 'باقيت', 'prix': 15, 'qte': 2})

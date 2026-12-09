@@ -10,6 +10,7 @@ from .admin_panels.activites_panel import ActivitesPanel
 from .admin_panels.stock_panel import StockPanel
 from .admin_panels.partenaires_panel import PartenairesPanel
 from .admin_panels.clotures_panel import CloturesPanel
+from .admin_panels.stats_panel import StatsPanel
 # On importe aussi le frame vendeur pour l'inclure dans l'interface admin
 from .vendeur_frame import VendeurFrame
 from .dialogs.settings_dialog import ParametresWindow
@@ -46,13 +47,14 @@ class AdminFrame(tk.Frame):
         self.frames["stock"] = StockPanel(self.content, self)
         self.frames["partenaires"] = PartenairesPanel(self.content, self)
         self.frames["clotures"] = CloturesPanel(self.content, self)
+        self.frames["stats"] = StatsPanel(self.content, self)
 
         for frame in self.frames.values():
             frame.grid(row=0, column=0, sticky="nsew")
 
         # --- Création des boutons du menu ---
         # Boutons de même largeur qui se partagent la ligne : rien ne déborde, même sur un petit écran
-        btn_config = {'font': (theme.POLICE, 13, "bold"), 'fg': 'white', 'activeforeground': 'white',
+        btn_config = {'font': (theme.POLICE, 12, "bold"), 'fg': 'white', 'activeforeground': 'white', 'padx': 0,
                       'relief': 'flat', 'bd': 0, 'pady': 6, 'cursor': 'hand2'}
         boutons = [
             ("🛒 واجهة البيع", theme.VERT, self.afficher_vendeur),
@@ -61,6 +63,7 @@ class AdminFrame(tk.Frame):
             ("🤝 الشركاء", theme.TURQUOISE, self.afficher_partenaires),
             ("👷 الموظفين", theme.ORANGE, self.afficher_employes),
             ("📊 النشاط اليومي", theme.ROUGE, self.afficher_activites),
+            (get_text("stats_button"), theme.INDIGO_NAV, self.afficher_stats),
             (get_text("closures_history_button"), theme.FONCE, self.afficher_clotures),
             (get_text("settings_button"), theme.BARRE, self.ouvrir_parametres),
         ]
@@ -68,13 +71,18 @@ class AdminFrame(tk.Frame):
         for i, (texte, couleur, action) in enumerate(boutons):
             colonne = n - 1 - i   # de droite à gauche ; « الإعدادات » finit tout à gauche
             tk.Button(self.menu, text=texte, bg=couleur, activebackground=couleur, command=action,
-                      **btn_config).grid(row=0, column=colonne, sticky="ew", padx=4, pady=6)
+                      **btn_config).grid(row=0, column=colonne, sticky="ew", padx=3, pady=6)
             self.menu.columnconfigure(colonne, weight=1, uniform="menu")
 
 
         # Afficher la page par défaut au lancement
         self.afficher_vendeur()
     
+    def afficher_stats(self):
+        """Statistiques : chiffre d'affaires, heures de pointe, produits les plus vendus."""
+        self.frames["stats"].charger_donnees()
+        self.frames["stats"].tkraise()
+
     def afficher_clotures(self):
         """Historique des clôtures de caisse (écarts)."""
         self.frames["clotures"].charger_donnees()
