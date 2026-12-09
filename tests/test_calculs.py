@@ -17,7 +17,9 @@ from database.init_db import init_db
 from services.sales_service import SalesService
 from services.partner_service import PartnerService
 from services.expense_service import ExpenseService
-from services.closure_service import calculer_cloture, enregistrer_invendus
+from services.closure_service import calculer_cloture, calculer_ecart, enregistrer_cloture, enregistrer_invendus
+from services.settings_service import get_fonds_de_caisse, set_fonds_de_caisse
+from services.stock_service import verifier_stock
 from utils import format_currency
 
 AUJOURDHUI = datetime.now().strftime('%Y-%m-%d')
@@ -214,6 +216,71 @@ class TestCloture(BaseTest):
         self.assertEqual(calculer_cloture(AUJOURDHUI, vendeur_id=2, fonds_de_caisse=0)['total_ventes'], 100)
         self.assertEqual(calculer_cloture(AUJOURDHUI, vendeur_id=3, fonds_de_caisse=0)['total_ventes'], 300)
         self.assertEqual(calculer_cloture(AUJOURDHUI, fonds_de_caisse=0)['total_ventes'], 400)
+
+
+class TestFondsEtEcart(BaseTest):
+    def test_fonds_par_defaut_5000(self):
+        self.assertEqual(get_fonds_de_caisse(), 5000)
+
+    def test_admin_change_le_fonds(self):
+        ok, _ = set_fonds_de_caisse("7500")
+        self.assertTrue(ok)
+        self.assertEqual(get_fonds_de_caisse(), 7500)
+        self.assertEqual(calculer_cloture(AUJOURDHUI)['solde_final'], 7500)   # utilisé par la clôture
+
+    def test_fonds_invalide_refuse(self):
+        self.assertFalse(set_fonds_de_caisse("abc")[0])
+        self.assertFalse(set_fonds_de_caisse(-10)[0])
+        self.assertEqual(get_fonds_de_caisse(), 5000)
+
+    def test_ecart(self):
+        self.assertEqual(calculer_ecart(6100, 6100), 0)      # caisse juste
+        self.assertEqual(calculer_ecart(6100, 6000), -100)   # il manque 100
+        self.assertEqual(calculer_ecart(6100, 6150.5), 50.5) # 50.50 en trop
+
+    def test_cloture_enregistree_dans_l_historique(self):
+        pain = self.produit("Pain", prix=10, stock=100)
+        SalesService.record_sale([{'id': pain, 'nom': "Pain", 'prix': 10, 'qte': 10}], ADMIN_ID)  # +100
+        chiffres = calculer_cloture(AUJOURDHUI)                                                   # 5000 + 100
+
+        ecart = enregistrer_cloture('journee', ADMIN_ID, chiffres, 5080)
+
+        self.assertEqual(ecart, -20)
+        ligne = self.sql("SELECT montant_attendu, montant_compte, ecart, fonds_de_caisse FROM clotures")[0][0]
+        self.assertEqual(ligne, (5100, 5080, -20, 5000))
+
+
+class TestAvertissementStock(BaseTest):
+    def test_produit_suivi_en_negatif_averti_mais_vente_faite(self):
+        croissant = self.produit("Croissant", prix=20, stock=3)
+        panier = [{'id': croissant, 'nom': "Croissant", 'prix': 20, 'qte': 5}]
+
+        alertes = verifier_stock(panier)
+        self.assertEqual(alertes, [{'nom': "Croissant", 'stock': 3, 'besoin': 5}])
+
+        self.assertIsNotNone(SalesService.record_sale(panier, ADMIN_ID))   # la vente n'est pas bloquée
+        self.assertEqual(self.stock(croissant), -2)                        # le stock passe en négatif
+
+    def test_produit_jamais_mis_en_stock_pas_d_alerte(self):
+        pain = self.produit("Pain maison", prix=10, stock=0)
+        self.assertEqual(verifier_stock([{'id': pain, 'qte': 50}]), [])
+
+    def test_produit_a_zero_mais_deja_approvisionne_alerte(self):
+        cafe = self.produit("Café", prix=50, stock=0)
+        self.sql("INSERT INTO stock_entries (produit_id, quantite_ajoutee, date_ajout) VALUES (?, 10, datetime('now'))", (cafe,))
+        self.assertEqual(len(verifier_stock([{'id': cafe, 'qte': 1}])), 1)
+
+    def test_alerte_sur_l_ingredient_avec_total_du_panier(self):
+        pate = self.produit("Pâte", stock=2, type_='consommation')
+        baguette = self.produit("Baguette", prix=15)
+        self.recette(baguette, pate, 0.25)
+        # deux lignes de baguettes : 4 + 6 = 10 baguettes -> 2.5 kg de pâte pour 2 kg en stock
+        alertes = verifier_stock([{'id': baguette, 'qte': 4}, {'id': baguette, 'qte': 6}])
+        self.assertEqual(alertes, [{'nom': "Pâte", 'stock': 2, 'besoin': 2.5}])
+
+    def test_stock_suffisant_pas_d_alerte(self):
+        pain = self.produit("Pain", prix=10, stock=100)
+        self.assertEqual(verifier_stock([{'id': pain, 'qte': 100}]), [])
 
 
 if __name__ == "__main__":

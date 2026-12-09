@@ -56,6 +56,50 @@ class InvendusWindow(DynamicToplevel):
         except ValueError: 
             messagebox.showerror(get_text("error"), get_text("invalid_quantity_warning"), parent=self)
 
+class ComptageCaisseWindow(DynamicToplevel):
+    """
+    Le vendeur saisit l'argent réellement présent dans la caisse.
+    Le montant attendu n'est volontairement PAS affiché ici (comptage "à l'aveugle"),
+    pour que le comptage soit honnête. L'écart est montré ensuite dans le rapport.
+    Renvoie le montant compté (float), ou None si on annule.
+    """
+    def __init__(self, parent):
+        super().__init__(parent, title=get_text("cash_count_title"))
+        self.montant_var = tk.StringVar()
+
+        tk.Label(self, text=get_text("cash_count_prompt"), font=("Cairo", 18, "bold"), bg="#eaf0f6").pack(pady=(20, 10), padx=30)
+        entry = tk.Entry(self, textvariable=self.montant_var, font=("Cairo", 28, "bold"), relief="solid", bd=1, bg="white", justify="center")
+        entry.pack(pady=10, padx=30, ipady=12, fill="x")
+
+        pave = tk.Frame(self, bg="#eaf0f6"); pave.pack(pady=10, padx=30)
+        touches = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '←']
+        for i, t in enumerate(touches):
+            btn = tk.Button(pave, text=t, font=("Cairo", 20, "bold"), relief="flat", bg="#ffffff", width=5, height=1, command=lambda x=t: self._touche(x))
+            if t == 'C': btn.config(fg="#c0392b")
+            if t == '←': btn.config(fg="#3498db")
+            btn.grid(row=i // 3, column=i % 3, padx=4, pady=4)
+
+        tk.Button(self, text=get_text("cash_count_confirm"), font=("Cairo", 18, "bold"), bg="#27ae60", fg="white", relief="flat", command=self._valider).pack(pady=(10, 20), padx=30, fill="x", ipady=8)
+        entry.bind("<Return>", lambda e: self._valider())
+        self.center_window()
+        entry.focus_set()
+
+    def _touche(self, t):
+        actuel = self.montant_var.get()
+        if t == 'C': self.montant_var.set("")
+        elif t == '←': self.montant_var.set(actuel[:-1])
+        else: self.montant_var.set(actuel + t)
+
+    def _valider(self):
+        try:
+            montant = float(self.montant_var.get().replace(",", ".").replace(" ", ""))
+            if montant < 0: raise ValueError
+        except ValueError:
+            messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self)
+            return
+        self.on_ok(montant)
+
+
 class RapportClotureWindow(DynamicToplevel):
     """Fenêtre affichant le rapport de clôture."""
     def __init__(self, parent, data):
@@ -90,10 +134,32 @@ class RapportClotureWindow(DynamicToplevel):
         tk.Label(container, text=get_text("final_report_final_balance"), font=total_font, bg="white", fg="#16a085").grid(row=len(info)+1, column=1, sticky="e", pady=10)
         tk.Label(container, text=format_currency(data['solde_final']), font=total_font, bg="white", fg="#16a085").grid(row=len(info)+1, column=0, sticky="e", pady=10, padx=10)
 
+        ligne = len(info) + 2
+
+        # Argent compté et écart avec le montant attendu
+        if data.get('montant_compte') is not None:
+            ecart = data['ecart']
+            if ecart == 0:
+                couleur, statut = "#27ae60", get_text("difference_ok")
+            elif ecart < 0:
+                couleur, statut = "#c0392b", get_text("difference_missing")
+            else:
+                couleur, statut = "#e67e22", get_text("difference_extra")
+            signe = "+ " if ecart > 0 else ""
+
+            tk.Label(container, text=get_text("final_report_counted"), font=label_font, bg="white", fg="#34495e").grid(row=ligne, column=1, sticky="e", pady=8, padx=10)
+            tk.Label(container, text=format_currency(data['montant_compte']), font=value_font, bg="white", fg="#2c3e50").grid(row=ligne, column=0, sticky="e", pady=8, padx=10)
+            ligne += 1
+            tk.Label(container, text=get_text("final_report_difference"), font=total_font, bg="white", fg=couleur).grid(row=ligne, column=1, sticky="e", pady=8, padx=10)
+            tk.Label(container, text=f"{signe}{format_currency(ecart)}", font=total_font, bg="white", fg=couleur).grid(row=ligne, column=0, sticky="e", pady=8, padx=10)
+            ligne += 1
+            tk.Label(container, text=statut, font=("Cairo", 18, "bold"), bg="white", fg=couleur).grid(row=ligne, column=0, columnspan=2, pady=(5, 0))
+            ligne += 1
+
         # Pertes (invendus, consommation) : pas de l'argent, affichées à part pour information.
         if data.get('pertes'):
-            tk.Label(container, text=get_text("final_report_losses_info"), font=("Cairo", 14), bg="white", fg="#7f8c8d").grid(row=len(info)+2, column=1, sticky="e", pady=(15, 0))
-            tk.Label(container, text=format_currency(data['pertes']), font=("Cairo", 14), bg="white", fg="#7f8c8d").grid(row=len(info)+2, column=0, sticky="e", pady=(15, 0), padx=10)
+            tk.Label(container, text=get_text("final_report_losses_info"), font=("Cairo", 14), bg="white", fg="#7f8c8d").grid(row=ligne, column=1, sticky="e", pady=(15, 0))
+            tk.Label(container, text=format_currency(data['pertes']), font=("Cairo", 14), bg="white", fg="#7f8c8d").grid(row=ligne, column=0, sticky="e", pady=(15, 0), padx=10)
 
         tk.Button(self, text=get_text("close_button_generic"), font=("Cairo", 18, "bold"), bg="#3498db", fg="white", relief="flat", command=self.destroy).pack(pady=25, ipadx=30)
         self.center_window()

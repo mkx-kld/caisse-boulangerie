@@ -9,6 +9,8 @@ from services.partner_service import PartnerService
 from ..components.base_toplevel import DynamicToplevel
 from ..components.input_popups import KeyboardPopup, CalculatorPopup
 from utils import format_currency
+from services.stock_service import verifier_stock
+from ..components.stock_alert import avertir_stock
 
 class CreateOrEditPrivateClientDialog(DynamicToplevel):
     def __init__(self, parent, client_info=None):
@@ -143,9 +145,13 @@ class AddSaleToCreditDialog(DynamicToplevel):
             messagebox.showwarning(get_text("warning"), get_text("cart_empty_warning"), parent=self)
             return
         
+        alertes = verifier_stock(self.panier)  # avant la vente ; la vente se fait quand même
         success, message = self.partner_service.add_credit_sale(self.partner_info['id'], self.panier, self.controller.user_id)
         if success:
-            messagebox.showinfo(get_text("success"), message, parent=self)
+            if alertes:
+                avertir_stock(self, alertes)
+            else:
+                messagebox.showinfo(get_text("success"), message, parent=self)
             self.on_ok(True)
         else:
             messagebox.showerror(get_text("error"), message, parent=self)

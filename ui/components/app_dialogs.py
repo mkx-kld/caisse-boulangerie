@@ -16,6 +16,8 @@ from config import FONDS_DE_CAISSE
 import sqlite3
 from database.db_manager import execute_query, get_prix_pour_partenaire, transaction
 from services.partner_service import PartnerService
+from services.stock_service import verifier_stock
+from .stock_alert import avertir_stock
 
 from utils import format_currency
 
@@ -702,10 +704,14 @@ class VenteCreditWindow(DynamicToplevel):
             confirm_msg = get_text("confirm_delivery_message").format(amount=montant_total)
             if not messagebox.askyesno(get_text("confirm"), confirm_msg, parent=self): return
             # Même logique que côté vendeur : recettes comprises, tout ou rien
+            alertes = verifier_stock(self.panier)  # avant la vente ; la vente se fait quand même
             success, message = PartnerService.add_credit_sale(self.partenaire['id'], self.panier, user_id)
             if not success:
                 messagebox.showerror(get_text("error"), message, parent=self); return
-            messagebox.showinfo(get_text("success"), get_text("delivery_success_message"), parent=self)
+            if alertes:
+                avertir_stock(self, alertes)
+            else:
+                messagebox.showinfo(get_text("success"), get_text("delivery_success_message"), parent=self)
         else: # Achat à crédit chez un fournisseur : stock + dette, pas de sortie d'argent maintenant
             confirm_msg = f"هل أنت متأكد من تسجيل شراء بمبلغ {montant_total:.2f} د.ج؟\nسيتم إضافة هذا المبلغ إلى دين المورد."
             if not messagebox.askyesno("تأكيد الشراء", confirm_msg, parent=self): return

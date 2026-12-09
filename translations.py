@@ -319,7 +319,28 @@ TEXTS = {
         "final_report_total_expenses": "📉 إجمالي المصاريف",
         "final_report_final_balance": "💵 الرصيد النظري في الصندوق",
         "final_report_client_payments": "🤝 تسديدات الزبائن",
-        "final_report_losses_info": "ℹ️ خسائر (غير مباعة / استهلاك) - لا تؤثر على الصندوق",        "final_report_seller_name": "👤 اسم البائع",
+        "final_report_losses_info": "ℹ️ خسائر (غير مباعة / استهلاك) - لا تؤثر على الصندوق",
+        "final_report_counted": "🧮 المبلغ المعدود",
+        "final_report_difference": "⚖️ الفرق",
+        "difference_ok": "✅ الصندوق مضبوط",
+        "difference_missing": "❌ نقص في الصندوق",
+        "difference_extra": "⚠️ زيادة في الصندوق",
+
+        # --- Avertissement stock ---
+        "stock_warning_title": "تنبيه المخزون",
+        "stock_warning_intro": "المخزون غير كافٍ (سيصبح سالبًا). تم تسجيل البيع رغم ذلك:",
+        "stock_warning_line": "• {nom} : المخزون {stock}، المطلوب {besoin}",
+
+        # --- Comptage de caisse ---
+        "cash_count_title": "عدّ الصندوق",
+        "cash_count_prompt": "أدخل المبلغ الموجود فعلاً في الصندوق:",
+        "cash_count_confirm": "✔️ تأكيد وإغلاق",
+
+        # --- Paramètres admin ---
+        "settings_button": "⚙️ الإعدادات",
+        "settings_title": "الإعدادات",
+        "cash_float_label": "صندوق النقد الأولي (د.ج):",
+        "settings_saved": "تم حفظ الإعدادات.",        "final_report_seller_name": "👤 اسم البائع",
         "final_report_date": "📅 التاريخ",
 
         "close_button_generic": "إغلاق",

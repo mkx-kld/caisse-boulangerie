@@ -6,7 +6,9 @@ from tkinter import messagebox
 from datetime import datetime
 
 from translations import get_text
-from services.closure_service import calculer_cloture, enregistrer_invendus
+from services.closure_service import calculer_cloture, calculer_ecart, enregistrer_cloture, enregistrer_invendus
+from services.stock_service import verifier_stock
+from .components.stock_alert import avertir_stock
 
 # --- NOUVELLE STRUCTURE D'IMPORTS ---
 # Panneaux de la page de vente directe
@@ -20,7 +22,7 @@ from .vendeur_panels.credit_management_frame import CreditManagementFrame
 from .vendeur_panels.expenses_management_frame import ExpensesManagementFrame
 
 # Dialogues de clôture
-from .dialogs.closure_dialogs import DemandeClotureWindow, InvendusWindow, RapportClotureWindow
+from .dialogs.closure_dialogs import DemandeClotureWindow, InvendusWindow, ComptageCaisseWindow, RapportClotureWindow
 
 
 class VendeurFrame(tk.Frame):
@@ -147,10 +149,16 @@ class VendeurFrame(tk.Frame):
             messagebox.showerror(get_text("error"), get_text("no_user_connected_error"), parent=self)
             return
 
+        # On regarde le stock AVANT la vente ; la vente est faite quand même (stock négatif autorisé)
+        alertes = verifier_stock(panier)
+
         vente_id = self.sales_service.record_sale(panier, id_vendeur)
         if vente_id:
-            messagebox.showinfo(get_text("success"), get_text("sale_success_message"), parent=self)
             self.cart_panel.clear_cart()
+            if alertes:
+                avertir_stock(self, alertes)
+            else:
+                messagebox.showinfo(get_text("success"), get_text("sale_success_message"), parent=self)
         else:
             messagebox.showerror(get_text("error"), get_text("sale_record_error"), parent=self)
 
@@ -170,28 +178,34 @@ class VendeurFrame(tk.Frame):
         choix = DemandeClotureWindow(self).show()
         if not choix: return
         
+        id_utilisateur = self.main_controller.user_id
+        if choix == 'service' and id_utilisateur is None:
+            messagebox.showerror(get_text("error"), get_text("no_user_for_closure_error"), parent=self)
+            return
+
+        # 1. Fin de journée : déclarer les invendus (pas encore enregistrés)
+        invendus = []
         if choix == 'journee':
             invendus = InvendusWindow(self).show()
             if invendus is None: return
 
-            if invendus:
-                if enregistrer_invendus(invendus, self.main_controller.user_id):
-                    messagebox.showinfo(get_text("success"), get_text("unsold_loss_success"), parent=self)
-                else:
-                    messagebox.showerror(get_text("error"), get_text("sale_record_error"), parent=self)
-                    return
+        # 2. Compter l'argent de la caisse (si on annule ici, rien n'est enregistré)
+        montant_compte = ComptageCaisseWindow(self).show()
+        if montant_compte is None: return
 
-        self.afficher_rapport_final(choix)
+        # 3. Enregistrer les invendus, puis calculer et enregistrer la clôture
+        if invendus and not enregistrer_invendus(invendus, id_utilisateur):
+            messagebox.showerror(get_text("error"), get_text("sale_record_error"), parent=self)
+            return
 
-    def afficher_rapport_final(self, type_rapport):
+        self.afficher_rapport_final(choix, montant_compte)
+
+    def afficher_rapport_final(self, type_rapport, montant_compte):
         nom_vendeur_rapport = None
         id_vendeur = self.main_controller.user_id
         today = datetime.now().strftime('%Y-%m-%d')
 
         if type_rapport == 'service':
-            if id_vendeur is None:
-                messagebox.showerror(get_text("error"), get_text("no_user_for_closure_error"), parent=self)
-                return
             titre_rapport = get_text("service_end_report_title")
             nom_vendeur_rapport = self.main_controller.nom_utilisateur
             chiffres = calculer_cloture(today, vendeur_id=id_vendeur)
@@ -199,9 +213,14 @@ class VendeurFrame(tk.Frame):
             titre_rapport = get_text("final_daily_report_title")
             chiffres = calculer_cloture(today)
 
+        ecart = enregistrer_cloture(type_rapport, id_vendeur, chiffres, montant_compte)
+        if ecart is None:  # l'enregistrement a échoué : on affiche quand même l'écart calculé
+            ecart = calculer_ecart(chiffres['solde_final'], montant_compte)
+
         report_data = {
             "titre_rapport": titre_rapport, "nom_vendeur": nom_vendeur_rapport,
             "date": today, "heure": datetime.now().strftime('%H:%M:%S'),
+            "montant_compte": montant_compte, "ecart": ecart,
             **chiffres,
         }
 

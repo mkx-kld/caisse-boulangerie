@@ -10,8 +10,8 @@
 import sqlite3
 import traceback
 
-from config import FONDS_DE_CAISSE
 from database.db_manager import execute_query, transaction
+from services.settings_service import get_fonds_de_caisse
 from translations import get_text
 
 # Types d'opérations qui ne font pas bouger l'argent de la caisse.
@@ -23,11 +23,14 @@ def _somme(query, params):
     return round(res[0], 2) if res and res[0] is not None else 0
 
 
-def calculer_cloture(date_str, vendeur_id=None, fonds_de_caisse=FONDS_DE_CAISSE):
+def calculer_cloture(date_str, vendeur_id=None, fonds_de_caisse=None):
     """
     Calcule les chiffres de clôture pour une date (format AAAA-MM-JJ).
     vendeur_id=None -> toute la journée ; sinon seulement les opérations de ce vendeur.
+    fonds_de_caisse=None -> on prend le fond réglé par l'admin.
     """
+    if fonds_de_caisse is None:
+        fonds_de_caisse = get_fonds_de_caisse()
     filtre_v, params_v = ("", ()) if vendeur_id is None else (" AND vendeur_id = ?", (vendeur_id,))
     sans_argent = ",".join("?" * len(TYPES_SANS_ARGENT))
 
@@ -79,3 +82,27 @@ def enregistrer_invendus(invendus, user_id):
     except sqlite3.Error:
         traceback.print_exc()
         return False
+
+
+def calculer_ecart(montant_attendu, montant_compte):
+    """
+    Écart = argent compté - argent attendu.
+      0        -> la caisse est juste
+      négatif  -> il MANQUE de l'argent
+      positif  -> il y a de l'argent EN TROP
+    """
+    return round(montant_compte - montant_attendu, 2)
+
+
+def enregistrer_cloture(type_cloture, vendeur_id, chiffres, montant_compte):
+    """Enregistre une clôture dans l'historique. Renvoie l'écart calculé, ou None en cas d'erreur."""
+    ecart = calculer_ecart(chiffres['solde_final'], montant_compte)
+    ok = execute_query(
+        """INSERT INTO clotures (date_cloture, type_cloture, vendeur_id, fonds_de_caisse, total_ventes,
+               encaissements, total_depenses, pertes, montant_attendu, montant_compte, ecart)
+           VALUES (datetime('now', 'localtime'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (type_cloture, vendeur_id, chiffres['fonds_de_caisse'], chiffres['total_ventes'],
+         chiffres['encaissements'], chiffres['total_depenses'], chiffres['pertes'],
+         chiffres['solde_final'], round(montant_compte, 2), ecart)
+    )
+    return ecart if ok else None

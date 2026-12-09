@@ -11,6 +11,8 @@ from .admin_panels.stock_panel import StockPanel
 from .admin_panels.partenaires_panel import PartenairesPanel
 # On importe aussi le frame vendeur pour l'inclure dans l'interface admin
 from .vendeur_frame import VendeurFrame
+from .dialogs.settings_dialog import ParametresWindow
+from translations import get_text
 
 class AdminFrame(tk.Frame):
     def __init__(self, parent, controller):
@@ -54,11 +56,16 @@ class AdminFrame(tk.Frame):
         tk.Button(self.menu, text="🤝 الشركاء", bg="#16a085", **btn_config, command=self.afficher_partenaires).pack(side="right", padx=10, pady=5)
         tk.Button(self.menu, text="👷 الموظفين", bg="#f39c12", **btn_config, command=self.afficher_employes).pack(side="right", padx=10, pady=5)
         tk.Button(self.menu, text="📊 النشاط اليومي", bg="#c0392b", **btn_config, command=self.afficher_activites).pack(side="right", padx=10, pady=5)
+        tk.Button(self.menu, text=get_text("settings_button"), bg="#34495e", **btn_config, command=self.ouvrir_parametres).pack(side="left", padx=10, pady=5)
 
 
         # Afficher la page par défaut au lancement
         self.afficher_vendeur()
     
+    def ouvrir_parametres(self):
+        """Réglages admin : fond de caisse."""
+        ParametresWindow(self).show()
+
     def on_show(self):
         """Appelé par MainApp à l'affichage : met à jour le nom affiché dans la page de vente."""
         self.frames["vendeur"].on_show()

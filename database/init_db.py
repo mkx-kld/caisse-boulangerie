@@ -172,6 +172,34 @@ def init_db():
     """)
 
 
+    # Réglages modifiables par l'admin (ex: fond de caisse)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS parametres (
+            cle TEXT PRIMARY KEY,
+            valeur TEXT NOT NULL
+        )
+    """)
+    cur.execute("INSERT OR IGNORE INTO parametres (cle, valeur) VALUES ('fonds_de_caisse', '5000')")
+
+    # Historique des clôtures de caisse (fin de service / fin de journée)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS clotures (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date_cloture TEXT NOT NULL,
+            type_cloture TEXT NOT NULL CHECK(type_cloture IN ('service', 'journee')),
+            vendeur_id INTEGER,
+            fonds_de_caisse REAL NOT NULL,
+            total_ventes REAL NOT NULL,
+            encaissements REAL NOT NULL,
+            total_depenses REAL NOT NULL,
+            pertes REAL NOT NULL,
+            montant_attendu REAL NOT NULL,
+            montant_compte REAL NOT NULL,
+            ecart REAL NOT NULL,
+            FOREIGN KEY (vendeur_id) REFERENCES users(id) ON DELETE SET NULL
+        )
+    """)
+
     cur.execute("SELECT COUNT(id) FROM users")
     if cur.fetchone()[0] == 0:
         cur.execute("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", ("admin", "admin", "admin"))
