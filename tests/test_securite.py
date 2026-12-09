@@ -39,7 +39,9 @@ class TestMotsDePasse(BaseTest):
 
     def test_regles_du_nouveau_mot_de_passe(self):
         self.assertFalse(auth.changer_mot_de_passe(1, "mauvais", "Boulange2026")[0])   # ancien faux
-        self.assertFalse(auth.changer_mot_de_passe(1, "admin", "abc")[0])              # trop court
+        self.assertFalse(auth.changer_mot_de_passe(1, "admin", "abc12")[0])            # moins de 6
+        for simple in ("123456", "111111", "abcdef", "987654", "azerty"):
+            self.assertFalse(auth.changer_mot_de_passe(1, "admin", simple)[0], simple)
         self.assertFalse(auth.changer_mot_de_passe(1, "admin", "admin")[0])            # identique
         self.assertFalse(auth.changer_mot_de_passe(2, "1234", "ALI")[0])               # = nom d'utilisateur
 
@@ -51,6 +53,33 @@ class TestMotsDePasse(BaseTest):
         self.assertFalse(auth.connecter("fatima", "secret99")['doit_changer'])   # gardé, chiffré
         self.assertTrue(auth.connecter("ali", "1234")['doit_changer'])           # défaut -> à changer
         self.assertEqual(self.sql("SELECT COUNT(*) FROM users WHERE password NOT LIKE 'pbkdf2_sha256$%'")[0][0][0], 0)
+
+
+class TestBlocage(BaseTest):
+    def setUp(self):
+        super().setUp()
+        auth._echecs.clear()
+
+    def test_bloque_apres_5_essais_rates(self):
+        for _ in range(5):
+            self.assertIsNone(auth.connecter("admin", "faux"))
+        self.assertGreater(auth.secondes_de_blocage("admin"), 0)
+        self.assertIsNone(auth.connecter("admin", "admin"))       # même le bon mot de passe est refusé
+        self.assertEqual(auth.secondes_de_blocage("ali"), 0)       # les autres comptes ne sont pas bloqués
+
+    def test_debloque_apres_l_attente(self):
+        for _ in range(5):
+            auth.connecter("admin", "faux")
+        auth._echecs["admin"] = (5, auth._echecs["admin"][1] - auth.BLOCAGE_SECONDES - 1)   # 30 s plus tard
+        self.assertEqual(auth.secondes_de_blocage("admin"), 0)
+        self.assertIsNotNone(auth.connecter("admin", "admin"))
+
+    def test_succes_remet_le_compteur_a_zero(self):
+        for _ in range(4):
+            auth.connecter("admin", "faux")
+        auth.connecter("admin", "admin")
+        auth.connecter("admin", "faux")
+        self.assertEqual(auth.secondes_de_blocage("admin"), 0)
 
 
 class TestGestionUtilisateurs(BaseTest):

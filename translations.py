@@ -370,6 +370,7 @@ TEXTS = {
 
         # --- Mots de passe et utilisateurs ---
         "change_password_title": "تغيير كلمة المرور",
+        "login_blocked": "محاولات خاطئة كثيرة. أعد المحاولة بعد {seconds} ثانية.",
         "change_password_required": "لأسباب أمنية، يجب تغيير كلمة المرور قبل المتابعة.",
         "old_password_label": "كلمة المرور الحالية:",
         "new_password_label": "كلمة المرور الجديدة:",

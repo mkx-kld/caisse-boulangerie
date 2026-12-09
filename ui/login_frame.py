@@ -7,7 +7,7 @@ from PIL import Image, ImageTk
 import os
 
 from translations import get_text
-from services.auth_service import connecter
+from services.auth_service import connecter, secondes_de_blocage
 from .dialogs.user_dialogs import ChangerMotDePasseWindow
 
 class LoginFrame(tk.Frame):
@@ -68,6 +68,12 @@ class LoginFrame(tk.Frame):
 
         if not utilisateur or not motdepasse:
             messagebox.showwarning(get_text("empty_field_title"), get_text("fill_all_fields_warning"), parent=self)
+            return
+
+        attente = secondes_de_blocage(utilisateur)
+        if attente:
+            self.entry_pass.delete(0, tk.END)
+            messagebox.showerror(get_text("login_error_title"), get_text("login_blocked").format(seconds=attente), parent=self)
             return
 
         compte = connecter(utilisateur, motdepasse)  # mot de passe vérifié contre l'empreinte chiffrée

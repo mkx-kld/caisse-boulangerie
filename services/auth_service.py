@@ -7,12 +7,21 @@
 import hashlib
 import hmac
 import secrets
+import time
 
 from database.db_manager import execute_query
 
 PREFIXE = "pbkdf2_sha256"
 ITERATIONS = 200_000
-LONGUEUR_MIN = 4
+LONGUEUR_MIN = 6
+ESSAIS_MAX = 5          # après 5 mauvais mots de passe...
+BLOCAGE_SECONDES = 30   # ...le compte est bloqué 30 secondes
+
+# Mots de passe refusés car trop faciles à deviner
+TROP_SIMPLES = {"admin", "password", "motdepasse", "azerty", "qwerty", "boulangerie", "123456", "654321", "123123"}
+
+# Essais ratés en mémoire : {nom_utilisateur: (nombre, heure du dernier échec)}
+_echecs = {}
 ROLES = ("admin", "vendeur")
 
 
@@ -41,21 +50,42 @@ def verifier_mot_de_passe(mot_de_passe, stocke):
 
 
 # --- Connexion ---
+def secondes_de_blocage(username):
+    """Secondes restantes avant de pouvoir réessayer (0 = pas bloqué)."""
+    nombre, dernier = _echecs.get((username or "").lower(), (0, 0))
+    if nombre < ESSAIS_MAX:
+        return 0
+    return max(0, int(round(BLOCAGE_SECONDES - (time.monotonic() - dernier))))
+
+
+def _noter_echec(username):
+    cle = (username or "").lower()
+    nombre, _ = _echecs.get(cle, (0, 0))
+    if nombre >= ESSAIS_MAX:   # blocage terminé : on repart pour une nouvelle série d'essais
+        nombre = 0
+    _echecs[cle] = (nombre + 1, time.monotonic())
+
+
 def connecter(username, mot_de_passe):
     """
     Vérifie l'identifiant et le mot de passe.
-    Renvoie {'id', 'username', 'role', 'doit_changer'} ou None si c'est faux.
+    Renvoie {'id', 'username', 'role', 'doit_changer'} ou None si c'est faux ou si le compte est bloqué.
     """
+    if secondes_de_blocage(username) > 0:
+        return None
     row = execute_query(
         "SELECT id, username, password, role, doit_changer_mdp FROM users WHERE username = ?",
         (username,), fetch='one'
     )
     if not row:
         hacher(mot_de_passe)  # même temps de calcul, que l'utilisateur existe ou non
+        _noter_echec(username)
         return None
     uid, nom, stocke, role, doit_changer = row
     if not verifier_mot_de_passe(mot_de_passe, stocke):
+        _noter_echec(username)
         return None
+    _echecs.pop((username or "").lower(), None)
     return {'id': uid, 'username': nom, 'role': role, 'doit_changer': bool(doit_changer)}
 
 
@@ -68,9 +98,18 @@ def valider_nouveau_mot_de_passe(username, nouveau, ancien=None):
         return "Le mot de passe ne doit pas être identique au nom d'utilisateur."
     if ancien is not None and nouveau == ancien:
         return "Le nouveau mot de passe doit être différent de l'ancien."
-    if nouveau.lower() in ("admin", "1234", "0000", "password"):
+    if _trop_simple(nouveau):
         return "Ce mot de passe est trop simple."
     return None
+
+
+def _trop_simple(mdp):
+    """Refuse : liste connue, un seul caractère répété (111111), suite (123456, abcdef, 987654)."""
+    m = mdp.lower()
+    if m in TROP_SIMPLES or len(set(m)) == 1:
+        return True
+    ecarts = {ord(b) - ord(a) for a, b in zip(m, m[1:])}
+    return ecarts in ({1}, {-1})
 
 
 def changer_mot_de_passe(user_id, ancien, nouveau):
@@ -84,7 +123,8 @@ def changer_mot_de_passe(user_id, ancien, nouveau):
     erreur = valider_nouveau_mot_de_passe(username, nouveau, ancien)
     if erreur:
         return False, erreur
-    execute_query("UPDATE users SET password = ?, doit_changer_mdp = 0 WHERE id = ?", (hacher(nouveau), user_id))
+    if execute_query("UPDATE users SET password = ?, doit_changer_mdp = 0 WHERE id = ?", (hacher(nouveau), user_id)) is None:
+        return False, "Erreur lors de l'enregistrement."
     return True, "Mot de passe changé."
 
 
@@ -120,7 +160,8 @@ def reinitialiser_mot_de_passe(user_id, nouveau):
     erreur = valider_nouveau_mot_de_passe(row[0], nouveau)
     if erreur:
         return False, erreur
-    execute_query("UPDATE users SET password = ?, doit_changer_mdp = 1 WHERE id = ?", (hacher(nouveau), user_id))
+    if execute_query("UPDATE users SET password = ?, doit_changer_mdp = 1 WHERE id = ?", (hacher(nouveau), user_id)) is None:
+        return False, "Erreur lors de l'enregistrement."
     return True, "Mot de passe réinitialisé."
 
 
@@ -135,7 +176,8 @@ def supprimer_utilisateur(user_id, utilisateur_connecte_id):
         nb_admins = execute_query("SELECT COUNT(*) FROM users WHERE role = 'admin'", fetch='one')[0]
         if nb_admins <= 1:
             return False, "Impossible de supprimer le dernier administrateur."
-    execute_query("DELETE FROM users WHERE id = ?", (user_id,))
+    if execute_query("DELETE FROM users WHERE id = ?", (user_id,)) is None:
+        return False, "Erreur lors de la suppression."
     return True, "Utilisateur supprimé."
 
 
