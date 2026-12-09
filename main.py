@@ -15,6 +15,7 @@ from ui.admin_frame import AdminFrame
 from ui.vendeur_frame import VendeurFrame
 from ui.dialogs.notifications_dialog import NotificationsWindow
 from ui.components.polices import charger_polices
+from ui.components.style import appliquer_style_tableaux
 
 charger_polices()  # police Cairo livrée avec le programme
 
@@ -25,6 +26,7 @@ class MainApp(tk.Tk):
     """
     def __init__(self):
         super().__init__()
+        appliquer_style_tableaux(self)  # tableaux lisibles dans tout le programme
         self.title("برنامج الخباز")
         self.attributes('-fullscreen', True)
         self.bind("<Escape>", self.quitter_plein_ecran)

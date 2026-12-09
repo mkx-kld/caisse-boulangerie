@@ -6,7 +6,7 @@ import traceback
 
 from translations import get_text
 from database.db_manager import execute_query, transaction
-from utils import nombre_simple
+from utils import nombre_simple, libelle_operation
 
 class ExpenseService:
 
@@ -74,7 +74,7 @@ class ExpenseService:
                     # Achat comptant sans fournisseur (ex: au marché) : simple sortie d'argent
                     cur.execute("SELECT nom FROM produits WHERE id = ?", (produit_id,))
                     produit = cur.fetchone()
-                    description = f"Achat: {nombre_simple(quantite)}x {produit[0] if produit else 'Inconnu'}"
+                    description = get_text("desc_purchase").format(qte=nombre_simple(quantite), nom=produit[0] if produit else "?")
                     cur.execute(
                         "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?)",
                         (description, -cout_total, 'Achat Produit', user_id)
@@ -86,7 +86,7 @@ class ExpenseService:
                     fournisseur = cur.fetchone()
                     cur.execute(
                         "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id, partenaire_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?, ?)",
-                        (f"Paiement Fournisseur: {fournisseur[0] if fournisseur else ''}", -cout_total, 'Paiement Fournisseur', user_id, fournisseur_id)
+                        (f"{libelle_operation('Paiement Fournisseur')}: {fournisseur[0] if fournisseur else ''}", -cout_total, 'Paiement Fournisseur', user_id, fournisseur_id)
                     )
                 else:
                     cur.execute("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (cout_total, fournisseur_id))
@@ -102,11 +102,12 @@ class ExpenseService:
         if not employe:
             return False, get_text("employee_not_found")
             
-        description = f"Paiement Salaire: {employe[0]}"
+        description = f"دفع راتب: {employe[0]}"
         montant_negatif = -abs(float(montant))
         
         query = "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?)"
-        execute_query(query, (description, montant_negatif, 'Salaire', user_id))
+        if execute_query(query, (description, montant_negatif, 'Salaire', user_id)) is None:
+            return False, get_text("save_error")
         return True, get_text("salary_saved")
 
     @staticmethod
@@ -114,5 +115,20 @@ class ExpenseService:
         """Enregistre une dépense manuelle diverse."""
         montant_negatif = -abs(float(montant))
         query = "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?)"
-        execute_query(query, (description, montant_negatif, 'Dépense Manuelle', user_id))
+        if execute_query(query, (description, montant_negatif, 'Dépense Manuelle', user_id)) is None:
+            return False, get_text("save_error")
         return True, get_text("expense_saved")
+
+    @staticmethod
+    def get_today_expenses(user_id=None):
+        """
+        Sorties d'argent du jour : (heure, type, description, montant négatif).
+        user_id donné : seulement celles de ce vendeur.
+        """
+        query = ("SELECT strftime('%H:%M', date), type_transaction, description, montant FROM transactions "
+                 "WHERE date(date) = date('now', 'localtime') AND montant < 0")
+        params = ()
+        if user_id is not None:
+            query += " AND vendeur_id = ?"
+            params = (user_id,)
+        return execute_query(query + " ORDER BY date DESC", params, fetch='all') or []

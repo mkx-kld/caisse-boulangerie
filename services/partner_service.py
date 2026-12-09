@@ -12,7 +12,7 @@ from datetime import datetime
 from translations import get_text
 from database.db_manager import execute_query, transaction
 from services.stock_service import retirer_stock
-from utils import format_currency
+from utils import format_currency, libelle_operation
 
 TYPES_CLIENT = ('client_pro', 'client_particulier')
 
@@ -125,7 +125,7 @@ class PartnerService:
                 cur.execute("UPDATE partenaires SET solde_credit = solde_credit + ? WHERE id = ?", (variation_solde, partenaire_id))
                 cur.execute(
                     "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id, partenaire_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?, ?)",
-                    (f"{type_trans}: {nom_partenaire}", montant_trans, type_trans, vendeur_id, partenaire_id)
+                    (f"{libelle_operation(type_trans)}: {nom_partenaire}", montant_trans, type_trans, vendeur_id, partenaire_id)
                 )
             return True, get_text("payment_saved")
         except sqlite3.Error:

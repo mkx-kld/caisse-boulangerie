@@ -9,6 +9,7 @@ from ui.components.input_popups import CalendarPopup
 from translations import get_text
 from utils import format_currency
 import theme
+from utils import libelle_operation
 
 class ActivitesPanel(tk.Frame):
     def __init__(self, parent, controller):
@@ -106,12 +107,12 @@ class ActivitesPanel(tk.Frame):
             # Si le montant est positif, c'est un REVENU
             if montant > 0:
                 if type_filter in [get_text("filter_all"), get_text("filter_income")]:
-                    all_activities.append({"date": datetime.fromisoformat(date_str), "description": desc, "amount": montant, "type": type_trans, "user": user or "N/A", "partner": partner or ""})
+                    all_activities.append({"date": datetime.fromisoformat(date_str), "description": desc, "amount": montant, "type": libelle_operation(type_trans), "user": user or "N/A", "partner": partner or ""})
                 total_income += montant
             # Si le montant est négatif, c'est une DÉPENSE
             else:
                 if type_filter in [get_text("filter_all"), get_text("filter_expenses")]:
-                    all_activities.append({"date": datetime.fromisoformat(date_str), "description": desc, "amount": montant, "type": type_trans, "user": user or "N/A", "partner": partner or ""})
+                    all_activities.append({"date": datetime.fromisoformat(date_str), "description": desc, "amount": montant, "type": libelle_operation(type_trans), "user": user or "N/A", "partner": partner or ""})
                 total_expenses += montant
 
         # 2. Récupérer les revenus des ventes directes (si le filtre le permet)
