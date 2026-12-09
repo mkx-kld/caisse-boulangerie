@@ -11,12 +11,13 @@ from datetime import datetime
 
 from database.db_manager import execute_query
 from ui.components.input_popups import CalculatorPopup, KeyboardPopup, CalendarPopup
-from ui.components.app_dialogs import EmployeDetailsWindow # sera déplacé dans employee_dialogs
+from ui.dialogs.employee_dialogs import EmployeDetailsWindow
 from translations import get_text
+import theme
 
 class EmployesPanel(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, bg=theme.FOND)
         self.controller = controller
         self.photo_path = None
         
@@ -34,7 +35,7 @@ class EmployesPanel(tk.Frame):
         self.charger_employes()
 
     def creer_panneau_formulaire(self):
-        form_container = tk.LabelFrame(self, text=f" {get_text('employee_form_title')} ", font=("Cairo", 18, "bold"), bg="white", fg="#34495e", bd=2, relief="groove", padx=15, pady=15)
+        form_container = tk.LabelFrame(self, text=f" {get_text('employee_form_title')} ", font=("Cairo", 18, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove", padx=15, pady=15)
         form_container.grid(row=0, column=1, padx=(10,25), pady=20, sticky="nsew")
         
         fields_frame = tk.Frame(form_container, bg="white")
@@ -48,7 +49,7 @@ class EmployesPanel(tk.Frame):
         photo_frame = tk.Frame(fields_frame, bg="white", width=200, height=200, bd=1, relief="solid")
         photo_frame.grid(row=4, column=0, columnspan=3, pady=15)
         photo_frame.grid_propagate(False)
-        self.photo_label = tk.Label(photo_frame, text=get_text("no_photo"), font=("Cairo", 12), bg="#ecf0f1")
+        self.photo_label = tk.Label(photo_frame, text=get_text("no_photo"), font=("Cairo", 12), bg=theme.FOND)
         self.photo_label.pack(fill="both", expand=True)
         tk.Button(fields_frame, text=get_text("choose_photo"), font=("Cairo", 12, "bold"), command=self.choisir_photo).grid(row=5, column=0, columnspan=3, pady=10)
         
@@ -56,10 +57,10 @@ class EmployesPanel(tk.Frame):
         btn_actions_frame.pack(pady=20, fill="x")
         btn_config = {'font':("Cairo", 14, "bold"), 'fg':'white', 'pady':8, 'relief':'flat'}
         
-        tk.Button(btn_actions_frame, text=get_text("add_button"), bg="#27ae60", **btn_config, command=self.ajouter_employe).pack(fill="x", pady=3)
-        tk.Button(btn_actions_frame, text=get_text("save_button"), bg="#3498db", **btn_config, command=self.modifier_employe).pack(fill="x", pady=3)
-        tk.Button(btn_actions_frame, text=get_text("delete_button"), bg="#c0392b", **btn_config, command=self.supprimer_employe).pack(fill="x", pady=3)
-        tk.Button(btn_actions_frame, text=get_text("clear_button"), bg="#95a5a6", **btn_config, command=self.vider_champs).pack(fill="x", pady=3)
+        tk.Button(btn_actions_frame, text=get_text("add_button"), bg=theme.VERT, **btn_config, command=self.ajouter_employe).pack(fill="x", pady=3)
+        tk.Button(btn_actions_frame, text=get_text("save_button"), bg=theme.BLEU, **btn_config, command=self.modifier_employe).pack(fill="x", pady=3)
+        tk.Button(btn_actions_frame, text=get_text("delete_button"), bg=theme.ROUGE, **btn_config, command=self.supprimer_employe).pack(fill="x", pady=3)
+        tk.Button(btn_actions_frame, text=get_text("clear_button"), bg=theme.GRIS, **btn_config, command=self.vider_champs).pack(fill="x", pady=3)
 
     def creer_champ_saisie(self, parent, row, label_text, popup_type):
         tk.Label(parent, text=label_text, font=("Cairo", 14), bg="white").grid(row=row, column=1, padx=5, pady=8, sticky="w")
@@ -81,7 +82,7 @@ class EmployesPanel(tk.Frame):
             target_var.set(new_value)
 
     def creer_panneau_liste(self):
-        liste_container = tk.LabelFrame(self, text=f" {get_text('employee_list_title')} ", font=("Cairo", 18, "bold"), bg="white", fg="#34495e", bd=2, relief="groove", padx=10, pady=10)
+        liste_container = tk.LabelFrame(self, text=f" {get_text('employee_list_title')} ", font=("Cairo", 18, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove", padx=10, pady=10)
         liste_container.grid(row=0, column=0, padx=(25,10), pady=20, sticky="nsew")
         liste_container.rowconfigure(0, weight=1)
         liste_container.columnconfigure(0, weight=1)

@@ -24,11 +24,12 @@ from .vendeur_panels.expenses_management_frame import ExpensesManagementFrame
 
 # Dialogues de clôture
 from .dialogs.closure_dialogs import DemandeClotureWindow, InvendusWindow, ComptageCaisseWindow, RapportClotureWindow
+import theme
 
 
 class VendeurFrame(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, bg=theme.FOND)
         self.controller = controller
         # Le main_controller est la classe MainApp, pour accéder aux données globales
         self.main_controller = controller.controller if hasattr(controller, 'controller') else controller
@@ -46,31 +47,31 @@ class VendeurFrame(tk.Frame):
 
     def _create_top_bar(self):
         """Crée la barre du haut avec le nom du vendeur, les boutons de navigation et le bouton de clôture."""
-        top_bar = tk.Frame(self, bg="#34495e", height=60)
+        top_bar = tk.Frame(self, bg=theme.BARRE, height=60)
         top_bar.grid(row=0, column=0, columnspan=3, sticky="ew")
         top_bar.pack_propagate(False)
 
         # Frame pour les boutons de navigation à droite
-        nav_frame = tk.Frame(top_bar, bg="#34495e")
+        nav_frame = tk.Frame(top_bar, bg=theme.BARRE)
         nav_frame.pack(side="right", padx=10)
 
         nav_btn_config = {'font': ("Cairo", 14, "bold"), 'fg': 'white', 'relief': 'flat', 'activebackground': '#4e657e'}
-        tk.Button(nav_frame, text=get_text("sales_page_button"), bg="#27ae60", command=self.show_sales_page, **nav_btn_config).pack(side="right", padx=5)
-        tk.Button(nav_frame, text=get_text("credit_page_button"), bg="#2980b9", command=self.show_credit_page, **nav_btn_config).pack(side="right", padx=5)
-        tk.Button(nav_frame, text=get_text("expenses_page_button"), bg="#f39c12", command=self.show_expenses_page, **nav_btn_config).pack(side="right", padx=5)
+        tk.Button(nav_frame, text=get_text("sales_page_button"), bg=theme.VERT, command=self.show_sales_page, **nav_btn_config).pack(side="right", padx=5)
+        tk.Button(nav_frame, text=get_text("credit_page_button"), bg=theme.BLEU, command=self.show_credit_page, **nav_btn_config).pack(side="right", padx=5)
+        tk.Button(nav_frame, text=get_text("expenses_page_button"), bg=theme.ORANGE, command=self.show_expenses_page, **nav_btn_config).pack(side="right", padx=5)
         
-        self.label_vendeur_actif = tk.Label(top_bar, text="", font=("Cairo", 18, "bold"), bg="#34495e", fg="white")
+        self.label_vendeur_actif = tk.Label(top_bar, text="", font=("Cairo", 18, "bold"), bg=theme.BARRE, fg="white")
         self.label_vendeur_actif.pack(side="right", padx=20)
 
         # Bouton de clôture à gauche
         btn_cloture = tk.Button(top_bar, text=get_text("close_cash_register_button"), font=("Cairo", 14, "bold"),
-                                bg="#e67e22", fg="white", relief="flat",
+                                bg=theme.ORANGE_FONCE, fg="white", relief="flat",
                                 activebackground="#d35400", command=self.cloturer_session)
         btn_cloture.pack(side="left", padx=20)
     
     def _create_main_container(self):
         """Crée le conteneur qui affichera les différentes pages (vente, crédit, etc.)."""
-        self.main_container = tk.Frame(self, bg="#eaf0f6")
+        self.main_container = tk.Frame(self, bg=theme.FOND)
         self.main_container.grid(row=1, column=0, sticky="nsew")
         self.main_container.grid_rowconfigure(0, weight=1)
         self.main_container.grid_columnconfigure(0, weight=1)
@@ -79,7 +80,7 @@ class VendeurFrame(tk.Frame):
         self.pages = {}
 
         # Page 1: Vente directe
-        sales_page_frame = tk.Frame(self.main_container, bg="#eaf0f6")
+        sales_page_frame = tk.Frame(self.main_container, bg=theme.FOND)
         self.pages["sales"] = sales_page_frame
         sales_page_frame.grid(row=0, column=0, sticky="nsew")
         # Configuration de la grille pour la page de vente

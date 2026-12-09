@@ -10,11 +10,12 @@ from utils import format_currency
 from ..components.input_popups import CalculatorPopup, KeyboardPopup
 
 from ..dialogs.credit_dialogs import RecordPaymentDialog
-from ..components.app_dialogs import VenteCreditWindow, GererTarifsPartenaireWindow
+from ..dialogs.partner_dialogs import VenteCreditWindow, GererTarifsPartenaireWindow
+import theme
 
 class PartenairesPanel(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, bg=theme.FOND)
         self.controller = controller
         self.main_controller = controller.controller if hasattr(controller, 'controller') else controller
         
@@ -37,20 +38,20 @@ class PartenairesPanel(tk.Frame):
 
     def creer_panneau_gauche_details(self):
         details_frame_text = f" {get_text('partner_details_and_history_title')} "
-        details_frame = tk.LabelFrame(self, text=details_frame_text, font=("Cairo", 18, "bold"), bg="white", fg="#34495e", bd=2, relief="groove", padx=10, pady=10)
+        details_frame = tk.LabelFrame(self, text=details_frame_text, font=("Cairo", 18, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove", padx=10, pady=10)
         details_frame.grid(row=0, column=0, padx=(25,10), pady=20, sticky="nsew")
         details_frame.rowconfigure(2, weight=1); details_frame.columnconfigure(0, weight=1)
 
         actions_container = tk.Frame(details_frame, bg="white")
         actions_container.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         
-        balance_container = tk.Frame(actions_container, bg="#2c3e50")
+        balance_container = tk.Frame(actions_container, bg=theme.FONCE)
         balance_container.pack(fill="x", pady=(0,10))
         
         label_font = ("Cairo", 18, "bold")
-        self.balance_status_label = tk.Label(balance_container, text="", font=label_font, bg="#2c3e50", padx=10, pady=10)
-        self.balance_amount_label = tk.Label(balance_container, text="", font=label_font, bg="#2c3e50", padx=10, pady=10)
-        self.balance_text_label = tk.Label(balance_container, text="", font=label_font, fg="white", bg="#2c3e50", padx=10, pady=10)
+        self.balance_status_label = tk.Label(balance_container, text="", font=label_font, bg=theme.FONCE, padx=10, pady=10)
+        self.balance_amount_label = tk.Label(balance_container, text="", font=label_font, bg=theme.FONCE, padx=10, pady=10)
+        self.balance_text_label = tk.Label(balance_container, text="", font=label_font, fg="white", bg=theme.FONCE, padx=10, pady=10)
         
         self.balance_status_label.pack(side="left", fill="y", padx=5)
         self.balance_amount_label.pack(side="left", fill="y", padx=5)
@@ -60,9 +61,9 @@ class PartenairesPanel(tk.Frame):
         self.actions_frame.pack(fill="x")
         btn_config = {'font': ("Cairo", 12, "bold"), 'fg': 'white', 'relief': 'raised', 'bd': 2, 'pady': 5, 'width': 20}
         
-        self.btn_gerer_prix = tk.Button(self.actions_frame, text=get_text("manage_prices_button"), bg="#8e44ad", **btn_config, command=self.open_price_manager)
-        self.btn_operation = tk.Button(self.actions_frame, bg="#3498db", **btn_config, command=self.open_credit_sale)
-        self.btn_paiement = tk.Button(self.actions_frame, text=get_text("register_payment_button"), bg="#27ae60", **btn_config, command=self.open_payment_window)
+        self.btn_gerer_prix = tk.Button(self.actions_frame, text=get_text("manage_prices_button"), bg=theme.BLEU, **btn_config, command=self.open_price_manager)
+        self.btn_operation = tk.Button(self.actions_frame, bg=theme.BLEU, **btn_config, command=self.open_credit_sale)
+        self.btn_paiement = tk.Button(self.actions_frame, text=get_text("register_payment_button"), bg=theme.VERT, **btn_config, command=self.open_payment_window)
         
         self.btn_paiement.pack(side="right", expand=True, fill="x", padx=2)
         self.btn_operation.pack(side="right", expand=True, fill="x", padx=2)
@@ -88,7 +89,7 @@ class PartenairesPanel(tk.Frame):
         self.history_tree.tag_configure('creance', foreground='green', font=("Cairo", 14, "bold"))
 
     def creer_panneau_droit_liste(self):
-        right_frame = tk.LabelFrame(self, text=f" {get_text('partners_panel_title')} ", font=("Cairo", 18, "bold"), bg="white", fg="#34495e", bd=2, relief="groove", padx=10, pady=10)
+        right_frame = tk.LabelFrame(self, text=f" {get_text('partners_panel_title')} ", font=("Cairo", 18, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove", padx=10, pady=10)
         right_frame.grid(row=0, column=1, padx=(10,25), pady=20, sticky="nsew")
         right_frame.rowconfigure(1, weight=1); right_frame.columnconfigure(0, weight=1)
         self.creer_formulaire(right_frame)
@@ -98,7 +99,7 @@ class PartenairesPanel(tk.Frame):
         style = ttk.Style(self)
         style.configure("Partenaires.Treeview", font=("Cairo", 14), rowheight=40)
         style.configure("Partenaires.Treeview.Heading", font=("Cairo", 16, "bold"))
-        style.map('Partenaires.Treeview', foreground=[('selected', 'white')], background=[('selected', '#3498db')])
+        style.map('Partenaires.Treeview', foreground=[('selected', 'white')], background=[('selected', theme.BLEU)])
         self.partners_tree = ttk.Treeview(liste_container, columns=("solde", "type", "nom"), show="headings", style="Partenaires.Treeview")
         self.partners_tree.heading("nom", text=get_text("partner_list_col_name"), anchor="e"); self.partners_tree.column("nom", anchor="e")
         self.partners_tree.heading("type", text=get_text("partner_list_col_type"), anchor="center"); self.partners_tree.column("type", anchor="center", width=150)
@@ -125,10 +126,10 @@ class PartenairesPanel(tk.Frame):
         btn_actions_frame = tk.Frame(form_container, bg="white")
         btn_actions_frame.pack(pady=10, fill="x")
         btn_config = {'font':("Cairo", 14, "bold"), 'fg':'white', 'pady':8, 'relief':'flat'}
-        tk.Button(btn_actions_frame, text=get_text("add_button"), bg="#27ae60", **btn_config, command=self.ajouter_partenaire).pack(side="right", expand=True, fill="x", padx=2)
-        tk.Button(btn_actions_frame, text=get_text("save_button"), bg="#3498db", **btn_config, command=self.modifier_partenaire).pack(side="right", expand=True, fill="x", padx=2)
-        tk.Button(btn_actions_frame, text=get_text("delete_button"), bg="#c0392b", **btn_config, command=self.supprimer_partenaire).pack(side="right", expand=True, fill="x", padx=2)
-        tk.Button(btn_actions_frame, text=get_text("clear_button"), bg="#95a5a6", **btn_config, command=self.vider_champs).pack(side="right", expand=True, fill="x", padx=2)
+        tk.Button(btn_actions_frame, text=get_text("add_button"), bg=theme.VERT, **btn_config, command=self.ajouter_partenaire).pack(side="right", expand=True, fill="x", padx=2)
+        tk.Button(btn_actions_frame, text=get_text("save_button"), bg=theme.BLEU, **btn_config, command=self.modifier_partenaire).pack(side="right", expand=True, fill="x", padx=2)
+        tk.Button(btn_actions_frame, text=get_text("delete_button"), bg=theme.ROUGE, **btn_config, command=self.supprimer_partenaire).pack(side="right", expand=True, fill="x", padx=2)
+        tk.Button(btn_actions_frame, text=get_text("clear_button"), bg=theme.GRIS, **btn_config, command=self.vider_champs).pack(side="right", expand=True, fill="x", padx=2)
 
     def on_partner_select(self, event=None):
         selection = self.partners_tree.selection()
@@ -174,7 +175,7 @@ class PartenairesPanel(tk.Frame):
         
         balance_text_status = ""; balance_color = "white"
         if final_balance > 0: balance_text_status = f"({get_text('partner_owes_us')})"; balance_color = "#2ECC71"
-        elif final_balance < 0: balance_text_status = f"({get_text('we_owe_partner')})"; balance_color = "#E74C3C"
+        elif final_balance < 0: balance_text_status = f"({get_text('we_owe_partner')})"; balance_color = theme.ROUGE_CLAIR
         else: balance_text_status = f"({get_text('balance_zero')})"
         
         self.balance_text_label.config(text=get_text("final_balance_label"), fg="white")

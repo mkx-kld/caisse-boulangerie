@@ -8,6 +8,7 @@ import calendar
 
 from translations import get_text
 from .base_toplevel import DynamicToplevel
+import theme
 
 class CalculatorPopup(DynamicToplevel):
     def __init__(self, parent, initial_value=""):
@@ -17,19 +18,19 @@ class CalculatorPopup(DynamicToplevel):
         entry = tk.Entry(self, textvariable=self.entry_var, font=("Cairo", 28, "bold"), relief='solid', bd=1, bg='white', justify="center")
         entry.pack(pady=15, padx=15, ipady=15, fill="x")
 
-        calc_frame = tk.Frame(self, bg="#eaf0f6")
+        calc_frame = tk.Frame(self, bg=theme.FOND)
         calc_frame.pack(pady=10, padx=15)
         
         buttons = ['7','8','9','4','5','6','1','2','3','C','0','←']
-        btn_style = {'font': ("Cairo", 20, "bold"), 'relief': 'flat', 'bg': "#ffffff", 'width': 5, 'height': 2}
+        btn_style = {'font': ("Cairo", 20, "bold"), 'relief': 'flat', 'bg': theme.BLANC, 'width': 5, 'height': 2}
         
         for i, b in enumerate(buttons):
             btn = tk.Button(calc_frame, text=b, **btn_style, command=lambda t=b: self.on_calc_press(t))
-            if b == 'C': btn.config(fg='#c0392b')
-            if b == '←': btn.config(fg='#3498db')
+            if b == 'C': btn.config(fg=theme.ROUGE)
+            if b == '←': btn.config(fg=theme.BLEU)
             btn.grid(row=i//3, column=i%3, padx=4, pady=4)
 
-        ok_button = tk.Button(self, text=get_text("confirm_button_long"), font=("Cairo", 18, "bold"), bg="#27ae60", fg="white", height=2, relief="flat", command=self.on_confirm)
+        ok_button = tk.Button(self, text=get_text("confirm_button_long"), font=("Cairo", 18, "bold"), bg=theme.VERT, fg="white", height=2, relief="flat", command=self.on_confirm)
         ok_button.pack(pady=10, padx=15, fill="x", ipady=5)
         
         self.center_window()
@@ -54,7 +55,7 @@ class KeyboardPopup(DynamicToplevel):
         entry = tk.Entry(self, textvariable=self.entry_var, font=("Cairo", 24, "bold"), justify="right", relief="solid", bd=1, bg="white")
         entry.pack(pady=15, padx=15, ipady=10, fill="x")
 
-        self.keyboard_frame = tk.Frame(self, bg="#eaf0f6")
+        self.keyboard_frame = tk.Frame(self, bg=theme.FOND)
         self.keyboard_frame.pack(pady=5, padx=15)
         
         self.keys_fr = [
@@ -71,18 +72,18 @@ class KeyboardPopup(DynamicToplevel):
         
         self.draw_keyboard()
 
-        btn_frame = tk.Frame(self, bg="#eaf0f6")
+        btn_frame = tk.Frame(self, bg=theme.FOND)
         btn_frame.pack(pady=10, padx=15, fill="x", expand=True)
         btn_frame.columnconfigure(2, weight=1)
 
-        action_btn_style = {'font': ("Cairo", 14, "bold"), 'relief': 'flat', 'height': 2, 'bg': '#bdc3c7', 'fg': '#2c3e50'}
+        action_btn_style = {'font': ("Cairo", 14, "bold"), 'relief': 'flat', 'height': 2, 'bg': '#bdc3c7', 'fg': theme.FONCE}
         
         tk.Button(btn_frame, text="🌐 AR/FR", **action_btn_style, command=self.toggle_layout).grid(row=0, column=0, padx=2)
         tk.Button(btn_frame, text="←", **action_btn_style, width=4, command=lambda: self.on_key_press('←')).grid(row=0, column=1, padx=2)
         # MODIFIÉ : Le bouton "Espace" utilise get_text
         tk.Button(btn_frame, text=get_text("space_key"), **action_btn_style, command=lambda: self.on_key_press(' ')).grid(row=0, column=2, padx=2, sticky="ew")
         # MODIFIÉ : Le bouton de confirmation utilise get_text
-        tk.Button(btn_frame, text=get_text("confirm_button_long"), font=("Cairo", 16, "bold"), bg="#27ae60", fg="white", height=2, relief="flat", command=self.on_confirm).grid(row=0, column=3, padx=2)
+        tk.Button(btn_frame, text=get_text("confirm_button_long"), font=("Cairo", 16, "bold"), bg=theme.VERT, fg="white", height=2, relief="flat", command=self.on_confirm).grid(row=0, column=3, padx=2)
         
         self.center_window()
 
@@ -91,10 +92,10 @@ class KeyboardPopup(DynamicToplevel):
         for widget in self.keyboard_frame.winfo_children(): widget.destroy()
         
         keys = self.keys_ar if self.current_layout == 'ar' else self.keys_fr
-        btn_style = {'font': ("Cairo", 16, "bold"), 'relief': 'flat', 'bg': "#ffffff", 'width': 4, 'height': 2}
+        btn_style = {'font': ("Cairo", 16, "bold"), 'relief': 'flat', 'bg': theme.BLANC, 'width': 4, 'height': 2}
         
         for r, row_keys in enumerate(keys):
-            row_frame = tk.Frame(self.keyboard_frame, bg="#eaf0f6")
+            row_frame = tk.Frame(self.keyboard_frame, bg=theme.FOND)
             row_frame.pack(pady=2)
             for key in row_keys:
                 tk.Button(row_frame, text=key, **btn_style, command=lambda t=key: self.on_key_press(t)).pack(side="left", padx=2)
@@ -121,13 +122,13 @@ class CalendarPopup(DynamicToplevel):
         try: self.date = datetime.strptime(initial_value, "%Y-%m-%d")
         except (ValueError, TypeError): self.date = datetime.now()
         
-        self.header_frame = tk.Frame(self, bg="#3498db"); self.header_frame.pack(fill="x")
-        btn_header_style = {'font': ("Cairo", 14, "bold"), 'bg': '#3498db', 'fg': 'white', 'relief': 'flat'}
+        self.header_frame = tk.Frame(self, bg=theme.BLEU); self.header_frame.pack(fill="x")
+        btn_header_style = {'font': ("Cairo", 14, "bold"), 'bg': theme.BLEU, 'fg': 'white', 'relief': 'flat'}
         tk.Button(self.header_frame, text=">", **btn_header_style, command=self.next_month).pack(side="right", padx=10, pady=5)
-        self.month_year_label = tk.Label(self.header_frame, font=("Cairo", 16, "bold"), bg="#3498db", fg="white"); self.month_year_label.pack(side="right", expand=True, fill="x")
+        self.month_year_label = tk.Label(self.header_frame, font=("Cairo", 16, "bold"), bg=theme.BLEU, fg="white"); self.month_year_label.pack(side="right", expand=True, fill="x")
         tk.Button(self.header_frame, text="<", **btn_header_style, command=self.prev_month).pack(side="right", padx=10, pady=5)
         
-        self.days_frame = tk.Frame(self, bg="#eaf0f6"); self.days_frame.pack(pady=10, padx=10)
+        self.days_frame = tk.Frame(self, bg=theme.FOND); self.days_frame.pack(pady=10, padx=10)
         
         self.draw_calendar()
         self.center_window()
@@ -143,7 +144,7 @@ class CalendarPopup(DynamicToplevel):
         # Traduction des jours
         day_keys = ["day_mon", "day_tue", "day_wed", "day_thu", "day_fri", "day_sat", "day_sun"]
         day_names_ar = [get_text(key) for key in day_keys]
-        for i, day in enumerate(day_names_ar): tk.Label(self.days_frame, text=day, font=("Cairo", 12, "bold"), bg="#eaf0f6", fg="#7f8c8d").grid(row=0, column=i, padx=5, pady=5)
+        for i, day in enumerate(day_names_ar): tk.Label(self.days_frame, text=day, font=("Cairo", 12, "bold"), bg=theme.FOND, fg=theme.TEXTE_DISCRET).grid(row=0, column=i, padx=5, pady=5)
         
         month_days = self.cal.monthdayscalendar(self.date.year, self.date.month)
         today = datetime.now()

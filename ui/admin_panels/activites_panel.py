@@ -8,10 +8,11 @@ from database.db_manager import execute_query
 from ui.components.input_popups import CalendarPopup
 from translations import get_text
 from utils import format_currency
+import theme
 
 class ActivitesPanel(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, bg=theme.FOND)
         self.controller = controller
         self.main_controller = self.controller.controller
 
@@ -23,12 +24,12 @@ class ActivitesPanel(tk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
 
-        tk.Label(self, text=get_text("activity_page_title"), font=("Cairo", 32, "bold"), bg="#eaf0f6", fg="#2c3e50").grid(row=0, column=0, pady=20)
+        tk.Label(self, text=get_text("activity_page_title"), font=("Cairo", 32, "bold"), bg=theme.FOND, fg=theme.FONCE).grid(row=0, column=0, pady=20)
         self.creer_filtres()
         self.creer_rapport_et_totaux()
         
     def creer_filtres(self):
-        filter_frame = tk.LabelFrame(self, text=f" {get_text('filters_title')} ", font=("Cairo", 16, "bold"), bg="white", fg="#34495e", padx=15, pady=15)
+        filter_frame = tk.LabelFrame(self, text=f" {get_text('filters_title')} ", font=("Cairo", 16, "bold"), bg="white", fg=theme.BARRE, padx=15, pady=15)
         filter_frame.grid(row=1, column=0, padx=25, pady=10, sticky="ew")
         font_label = ("Cairo", 14); font_entry = ("Cairo", 12)
         tk.Label(filter_frame, text=get_text("filter_from_date"), font=font_label, bg="white").pack(side="right", padx=(10, 5))
@@ -42,17 +43,17 @@ class ActivitesPanel(tk.Frame):
         ttk.Combobox(filter_frame, textvariable=self.type_filter_var, values=type_options, state="readonly", font=font_entry, width=15).pack(side="right", padx=(0, 20))
         tk.Label(filter_frame, text=get_text("filter_search"), font=font_label, bg="white").pack(side="right", padx=(10, 5))
         tk.Entry(filter_frame, textvariable=self.search_var, font=font_entry, width=30).pack(side="right", padx=(0, 20), fill="x", expand=True)
-        tk.Button(filter_frame, text=get_text("filter_button"), font=("Cairo", 14, "bold"), bg="#2980b9", fg="white", command=self.charger_donnees).pack(side="left", padx=5)
-        tk.Button(filter_frame, text=get_text("reset_button"), font=("Cairo", 14, "bold"), bg="#7f8c8d", fg="white", command=self.reinitialiser_filtres).pack(side="left", padx=5)
+        tk.Button(filter_frame, text=get_text("filter_button"), font=("Cairo", 14, "bold"), bg=theme.BLEU, fg="white", command=self.charger_donnees).pack(side="left", padx=5)
+        tk.Button(filter_frame, text=get_text("reset_button"), font=("Cairo", 14, "bold"), bg=theme.TEXTE_DISCRET, fg="white", command=self.reinitialiser_filtres).pack(side="left", padx=5)
 
     def creer_rapport_et_totaux(self):
-        report_frame = tk.LabelFrame(self, text=f" {get_text('activity_report_title')} ", font=("Cairo", 18, "bold"), bg="white", fg="#34495e", bd=2, relief="groove", padx=10, pady=10)
+        report_frame = tk.LabelFrame(self, text=f" {get_text('activity_report_title')} ", font=("Cairo", 18, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove", padx=10, pady=10)
         report_frame.grid(row=2, column=0, sticky="nsew", padx=25, pady=(5,15))
         report_frame.rowconfigure(0, weight=1); report_frame.columnconfigure(0, weight=1)
         style = ttk.Style(self)
         style.configure("Activity.Treeview", font=("Cairo", 14), rowheight=35)
         style.configure("Activity.Treeview.Heading", font=("Cairo", 16, "bold"))
-        style.map('Activity.Treeview', background=[('selected', '#3498db')])
+        style.map('Activity.Treeview', background=[('selected', theme.BLEU)])
         self.tree_activites = ttk.Treeview(report_frame, columns=("partner", "user", "type", "amount", "date", "description"), show="headings", style="Activity.Treeview")
         self.tree_activites.heading("description", text=get_text("col_description"), anchor="e"); self.tree_activites.column("description", anchor="e", width=400)
         self.tree_activites.heading("date", text=get_text("col_date"), anchor="center"); self.tree_activites.column("date", anchor="center", width=180)
@@ -61,18 +62,18 @@ class ActivitesPanel(tk.Frame):
         self.tree_activites.heading("user", text=get_text("user_col"), anchor="center"); self.tree_activites.column("user", anchor="center", width=120)
         self.tree_activites.heading("partner", text=get_text("partner_col"), anchor="center"); self.tree_activites.column("partner", anchor="center", width=150)
         self.tree_activites.grid(row=0, column=0, sticky="nsew")
-        self.tree_activites.tag_configure('income', foreground='#27ae60')
-        self.tree_activites.tag_configure('expense', foreground='#c0392b')
+        self.tree_activites.tag_configure('income', foreground=theme.VERT)
+        self.tree_activites.tag_configure('expense', foreground=theme.ROUGE)
         scrollbar = ttk.Scrollbar(report_frame, orient="vertical", command=self.tree_activites.yview)
         scrollbar.grid(row=0, column=1, sticky="ns"); self.tree_activites.configure(yscrollcommand=scrollbar.set)
-        totals_frame = tk.Frame(self, bg="#2c3e50", pady=10)
+        totals_frame = tk.Frame(self, bg=theme.FONCE, pady=10)
         totals_frame.grid(row=3, column=0, sticky="ew", padx=25, pady=(0, 20))
         totals_frame.columnconfigure((0, 1, 2), weight=1)
         self.total_income_var = tk.StringVar(); self.total_expense_var = tk.StringVar(); self.net_balance_var = tk.StringVar()
         font_total = ("Cairo", 18, "bold")
-        tk.Label(totals_frame, textvariable=self.net_balance_var, font=font_total, bg="#2c3e50", fg="white").grid(row=0, column=2)
-        tk.Label(totals_frame, textvariable=self.total_expense_var, font=font_total, bg="#2c3e50", fg="#e74c3c").grid(row=0, column=1)
-        tk.Label(totals_frame, textvariable=self.total_income_var, font=font_total, bg="#2c3e50", fg="#2ecc71").grid(row=0, column=0)
+        tk.Label(totals_frame, textvariable=self.net_balance_var, font=font_total, bg=theme.FONCE, fg="white").grid(row=0, column=2)
+        tk.Label(totals_frame, textvariable=self.total_expense_var, font=font_total, bg=theme.FONCE, fg=theme.ROUGE_CLAIR).grid(row=0, column=1)
+        tk.Label(totals_frame, textvariable=self.total_income_var, font=font_total, bg=theme.FONCE, fg="#2ecc71").grid(row=0, column=0)
 
     def charger_donnees(self):
         for i in self.tree_activites.get_children(): self.tree_activites.delete(i)

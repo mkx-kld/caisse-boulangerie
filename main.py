@@ -13,7 +13,7 @@ from database.db_manager import execute_query
 from ui.login_frame import LoginFrame
 from ui.admin_frame import AdminFrame
 from ui.vendeur_frame import VendeurFrame
-from ui.components.app_dialogs import NotificationsWindow
+from ui.dialogs.notifications_dialog import NotificationsWindow
 
 class MainApp(tk.Tk):
     """

@@ -7,13 +7,14 @@ import os
 from PIL import Image, ImageTk, ImageOps
 
 from database.db_manager import execute_query
-from ui.components.app_dialogs import GestionCategoriesWindow # sera déplacé dans product_dialogs
+from ui.dialogs.product_dialogs import GestionCategoriesWindow
 from ui.components.input_popups import CalculatorPopup, KeyboardPopup
 from translations import get_text
+import theme
 
 class ProduitsPanel(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, bg=theme.FOND)
         self.controller = controller
         self.photo_path = None
         self.selected_produit_id = None
@@ -33,19 +34,19 @@ class ProduitsPanel(tk.Frame):
         self.option_add('*TCombobox*Listbox.font', ('Cairo', 14))
         style.configure("Treeview", font=("Cairo", 14), rowheight=35)
         style.configure("Treeview.Heading", font=("Cairo", 16, "bold"))
-        style.map('Treeview', background=[('selected', '#3498db')])
+        style.map('Treeview', background=[('selected', theme.BLEU)])
         
         self.creer_widgets()
         self.charger_donnees_initiales()
 
     def creer_widgets(self):
-        tk.Label(self, text=get_text("products_panel_title"), font=("Cairo", 32, "bold"), bg="#eaf0f6", fg="#2c3e50").pack(pady=(20, 10))
+        tk.Label(self, text=get_text("products_panel_title"), font=("Cairo", 32, "bold"), bg=theme.FOND, fg=theme.FONCE).pack(pady=(20, 10))
         
-        main_form_frame = tk.Frame(self, bg="#eaf0f6")
+        main_form_frame = tk.Frame(self, bg=theme.FOND)
         main_form_frame.pack(fill="x", padx=25, pady=10)
         main_form_frame.columnconfigure(0, weight=1)
         
-        form_fields_frame = tk.LabelFrame(main_form_frame, text=f" {get_text('product_form_title')} ", font=("Cairo", 16, "bold"), bg="white", fg="#34495e", bd=2, relief="groove", padx=10, pady=10)
+        form_fields_frame = tk.LabelFrame(main_form_frame, text=f" {get_text('product_form_title')} ", font=("Cairo", 16, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove", padx=10, pady=10)
         form_fields_frame.grid(row=0, column=0, sticky="nsew")
         form_fields_frame.columnconfigure(1, weight=1)
 
@@ -53,19 +54,19 @@ class ProduitsPanel(tk.Frame):
         
         photo_frame = tk.Frame(main_form_frame, bg="white", bd=1, relief="solid")
         photo_frame.grid(row=0, column=1, sticky="ns", padx=(10, 0))
-        self.photo_label = tk.Label(photo_frame, text=get_text("no_photo"), font=("Cairo", 14), bg="#ecf0f1", width=20, height=10)
+        self.photo_label = tk.Label(photo_frame, text=get_text("no_photo"), font=("Cairo", 14), bg=theme.FOND, width=20, height=10)
         self.photo_label.pack(padx=10, pady=10)
         tk.Button(photo_frame, text=get_text("choose_photo"), font=("Cairo", 14, "bold"), command=self.choisir_photo).pack(padx=10, pady=(0, 10), fill="x")
 
-        button_frame = tk.Frame(self, bg="#eaf0f6")
+        button_frame = tk.Frame(self, bg=theme.FOND)
         button_frame.pack(pady=20)
         btn_config = {'font': ("Cairo", 14, "bold"), 'fg': 'white', 'relief': 'flat', 'width': 15, 'pady': 8}
-        tk.Button(button_frame, text=get_text("clear_fields_button"), bg="#95a5a6", **btn_config, command=self.vider_champs).pack(side="right", padx=10)
-        tk.Button(button_frame, text=get_text("delete_selected_button"), bg="#c0392b", **btn_config, command=self.supprimer_produit).pack(side="right", padx=10)
-        tk.Button(button_frame, text=get_text("edit_selected_button"), bg="#3498db", **btn_config, command=self.modifier_produit).pack(side="right", padx=10)
-        tk.Button(button_frame, text=get_text("add_product_button"), bg="#27ae60", **btn_config, command=self.ajouter_produit).pack(side="right", padx=10)
+        tk.Button(button_frame, text=get_text("clear_fields_button"), bg=theme.GRIS, **btn_config, command=self.vider_champs).pack(side="right", padx=10)
+        tk.Button(button_frame, text=get_text("delete_selected_button"), bg=theme.ROUGE, **btn_config, command=self.supprimer_produit).pack(side="right", padx=10)
+        tk.Button(button_frame, text=get_text("edit_selected_button"), bg=theme.BLEU, **btn_config, command=self.modifier_produit).pack(side="right", padx=10)
+        tk.Button(button_frame, text=get_text("add_product_button"), bg=theme.VERT, **btn_config, command=self.ajouter_produit).pack(side="right", padx=10)
 
-        tree_container = tk.LabelFrame(self, text=f" {get_text('product_list_title_admin')} ", font=("Cairo", 16, "bold"), bg="white", fg="#34495e", bd=2, relief="groove")
+        tree_container = tk.LabelFrame(self, text=f" {get_text('product_list_title_admin')} ", font=("Cairo", 16, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove")
         tree_container.pack(padx=25, pady=(0, 20), fill="both", expand=True)
         tree_container.rowconfigure(0, weight=1)
         tree_container.columnconfigure(0, weight=1)
@@ -126,7 +127,7 @@ class ProduitsPanel(tk.Frame):
         cat_frame = tk.Frame(parent, bg="white")
         cat_frame.grid(row=row, column=1, columnspan=2, padx=5, pady=5, sticky="ew")
         cat_frame.columnconfigure(1, weight=1)
-        tk.Button(cat_frame, text="⚙️", font=("Arial", 14), command=self.ouvrir_gestion_categories, relief="flat", bg="#95a5a6", fg="white").grid(row=0, column=0, padx=(0, 10))
+        tk.Button(cat_frame, text="⚙️", font=("Arial", 14), command=self.ouvrir_gestion_categories, relief="flat", bg=theme.GRIS, fg="white").grid(row=0, column=0, padx=(0, 10))
         self.categorie_combo = ttk.Combobox(cat_frame, textvariable=self.categorie_var, font=font_entry, justify="right", state="readonly")
         self.categorie_combo.grid(row=0, column=1, sticky="ew")
         row += 1

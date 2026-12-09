@@ -2,6 +2,7 @@
 # CORRECTION : La méthode center_window est maintenant plus robuste.
 
 import tkinter as tk
+import theme
 
 class DynamicToplevel(tk.Toplevel):
     def __init__(self, parent, title=""):
@@ -9,7 +10,7 @@ class DynamicToplevel(tk.Toplevel):
         self.title(title)
         self.transient(parent)
         self.grab_set()
-        self.configure(bg="#eaf0f6")
+        self.configure(bg=theme.FOND)
         self.resizable(False, False)
         self.protocol("WM_DELETE_WINDOW", self.on_cancel)
         self.result = None

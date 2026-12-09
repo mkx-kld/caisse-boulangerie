@@ -6,17 +6,18 @@ from translations import get_text
 from services.expense_service import ExpenseService
 from services.partner_service import PartnerService
 from utils import format_currency, lire_nombre
+import theme
 
 class ExpensesManagementFrame(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, bg=theme.FOND)
         self.controller = controller
         self.main_controller = controller.main_controller
         self.expense_service = ExpenseService()
         self.partner_service = PartnerService()
 
         # Titre de la Page
-        title = tk.Label(self, text=get_text("expenses_management_title"), font=("Cairo", 24, "bold"), bg="#eaf0f6")
+        title = tk.Label(self, text=get_text("expenses_management_title"), font=("Cairo", 24, "bold"), bg=theme.FOND)
         title.pack(pady=20)
 
         # Création des onglets
@@ -35,7 +36,7 @@ class ExpensesManagementFrame(tk.Frame):
         tab = tk.Frame(notebook, bg="white")
         notebook.add(tab, text=get_text("tab_buy_product"))
 
-        tk.Label(tab, text=get_text("product_purchase_title"), font=("Cairo", 18, "bold"), bg="white", fg="#2c3e50").pack(pady=(15, 10))
+        tk.Label(tab, text=get_text("product_purchase_title"), font=("Cairo", 18, "bold"), bg="white", fg=theme.FONCE).pack(pady=(15, 10))
 
         form = tk.Frame(tab, bg="white"); form.pack(pady=5)
         police = ("Cairo", 14)
@@ -72,16 +73,16 @@ class ExpensesManagementFrame(tk.Frame):
         self.purchase_supplier_combo = ttk.Combobox(form, state="readonly", justify="right", font=("Cairo", 13), width=25)
         self.purchase_supplier_combo.grid(row=4, column=0, pady=6, sticky="ew")
         self.purchase_supplier_combo.bind("<<ComboboxSelected>>", lambda e: self._maj_infos_achat())
-        self.purchase_dette_label = tk.Label(form, text="", font=("Cairo", 12), bg="white", fg="#7f8c8d")
+        self.purchase_dette_label = tk.Label(form, text="", font=("Cairo", 12), bg="white", fg=theme.TEXTE_DISCRET)
         self.purchase_dette_label.grid(row=5, column=0, columnspan=2, sticky="e")
 
         # Total calculé en direct
-        self.purchase_total_label = tk.Label(tab, text="", font=("Cairo", 20, "bold"), bg="white", fg="#2c3e50")
+        self.purchase_total_label = tk.Label(tab, text="", font=("Cairo", 20, "bold"), bg="white", fg=theme.FONCE)
         self.purchase_total_label.pack(pady=10)
         self.purchase_qte_var.trace_add("write", lambda *a: self._maj_infos_achat())
         self.purchase_prix_var.trace_add("write", lambda *a: self._maj_infos_achat())
 
-        tk.Button(tab, text=get_text("confirm_purchase_button"), font=("Cairo", 16, "bold"), bg="#27ae60", fg="white", relief="flat",
+        tk.Button(tab, text=get_text("confirm_purchase_button"), font=("Cairo", 16, "bold"), bg=theme.VERT, fg="white", relief="flat",
                   command=self.record_product_purchase).pack(pady=10, ipadx=30, ipady=6)
 
         self._charger_listes_achat()

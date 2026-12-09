@@ -11,6 +11,7 @@ from ..components.input_popups import KeyboardPopup, CalculatorPopup
 from utils import format_currency
 from services.stock_service import verifier_stock
 from ..components.stock_alert import avertir_stock
+import theme
 
 class CreateOrEditPrivateClientDialog(DynamicToplevel):
     def __init__(self, parent, client_info=None):
@@ -23,22 +24,22 @@ class CreateOrEditPrivateClientDialog(DynamicToplevel):
         # Style pour les boutons plus grands et lisibles
         btn_config = {'font': ("Cairo", 14, "bold"), 'relief': 'flat', 'fg': 'white', 'pady': 10}
 
-        tk.Label(self, text=get_text("partner_name_label"), font=("Cairo", 14), bg="#eaf0f6").pack(pady=(15,0))
-        name_frame = tk.Frame(self, bg="#eaf0f6"); name_frame.pack(padx=20, pady=5, fill='x')
+        tk.Label(self, text=get_text("partner_name_label"), font=("Cairo", 14), bg=theme.FOND).pack(pady=(15,0))
+        name_frame = tk.Frame(self, bg=theme.FOND); name_frame.pack(padx=20, pady=5, fill='x')
         self.nom_var = tk.StringVar(value=client_info['nom'] if client_info else "")
         tk.Entry(name_frame, textvariable=self.nom_var, font=("Cairo", 14), justify="right").pack(side='right', expand=True, fill='x')
         # Ajout du clavier virtuel
         tk.Button(name_frame, text="✏️", font=("Arial", 12), command=lambda: self.open_popup(KeyboardPopup, self.nom_var)).pack(side='right', padx=(0,5))
 
-        tk.Label(self, text=get_text("partner_phone_label"), font=("Cairo", 14), bg="#eaf0f6").pack(pady=(10,0))
-        phone_frame = tk.Frame(self, bg="#eaf0f6"); phone_frame.pack(padx=20, pady=5, fill='x')
+        tk.Label(self, text=get_text("partner_phone_label"), font=("Cairo", 14), bg=theme.FOND).pack(pady=(10,0))
+        phone_frame = tk.Frame(self, bg=theme.FOND); phone_frame.pack(padx=20, pady=5, fill='x')
         self.tel_var = tk.StringVar(value=client_info['tel'] if client_info else "")
         tk.Entry(phone_frame, textvariable=self.tel_var, font=("Cairo", 14), justify="right").pack(side='right', expand=True, fill='x')
         # Ajout du pavé numérique
         tk.Button(phone_frame, text="✏️", font=("Arial", 12), command=lambda: self.open_popup(CalculatorPopup, self.tel_var)).pack(side='right', padx=(0,5))
         
         confirm_text_key = "save_button" if self.client_info else "confirm"
-        tk.Button(self, text=get_text(confirm_text_key), command=self.confirm, bg="#27ae60", **btn_config).pack(pady=20, fill="x", padx=20)
+        tk.Button(self, text=get_text(confirm_text_key), command=self.confirm, bg=theme.VERT, **btn_config).pack(pady=20, fill="x", padx=20)
         
         self.center_window()
 
@@ -79,7 +80,7 @@ class AddSaleToCreditDialog(DynamicToplevel):
         produits_disponibles = execute_query("SELECT id, nom, prix FROM produits WHERE type='vente' ORDER BY nom", fetch='all') or []
         self.produits_map = {p[1]: {'id': p[0], 'prix': p[2] or 0} for p in produits_disponibles}
 
-        main_frame = tk.Frame(self, bg="#eaf0f6", padx=15, pady=15)
+        main_frame = tk.Frame(self, bg=theme.FOND, padx=15, pady=15)
         main_frame.pack(fill="both", expand=True)
         main_frame.columnconfigure(0, weight=1); main_frame.rowconfigure(1, weight=1)
 
@@ -99,7 +100,7 @@ class AddSaleToCreditDialog(DynamicToplevel):
         self.prix_entry = tk.Entry(form_frame, font=("Cairo", 12), width=8, justify="center")
         self.prix_entry.pack(side="left", padx=5)
 
-        tk.Button(form_frame, text="➕", font=("Cairo", 12, "bold"), bg="#3498db", fg="white", command=self.add_to_cart).pack(side="left", padx=10)
+        tk.Button(form_frame, text="➕", font=("Cairo", 12, "bold"), bg=theme.BLEU, fg="white", command=self.add_to_cart).pack(side="left", padx=10)
 
         panier_frame = tk.LabelFrame(main_frame, text=get_text("cart_title_popup"), font=("Cairo", 14), bg="white", padx=10, pady=10)
         panier_frame.grid(row=1, column=0, sticky="nsew", pady=10)
@@ -112,7 +113,7 @@ class AddSaleToCreditDialog(DynamicToplevel):
         self.panier_tree.heading("total", text=get_text("col_total_popup")); self.panier_tree.column("total", width=100, anchor="e")
         self.panier_tree.grid(row=0, column=0, sticky="nsew")
 
-        tk.Button(main_frame, text=get_text("validate_and_add_credit"), font=("Cairo", 14, "bold"), bg="#27ae60", fg="white", pady=10, command=self.validate_sale).grid(row=2, column=0, pady=10, sticky="ew")
+        tk.Button(main_frame, text=get_text("validate_and_add_credit"), font=("Cairo", 14, "bold"), bg=theme.VERT, fg="white", pady=10, command=self.validate_sale).grid(row=2, column=0, pady=10, sticky="ew")
         
         self.geometry("600x500")
         self.center_window()
@@ -164,18 +165,18 @@ class RecordPaymentDialog(DynamicToplevel):
         self.partner_service = PartnerService()
         self.partenaire_id = partenaire_id
 
-        main_frame = tk.Frame(self, bg="#eaf0f6", padx=30, pady=20)
+        main_frame = tk.Frame(self, bg=theme.FOND, padx=30, pady=20)
         main_frame.pack(fill="both", expand=True)
         
-        tk.Label(main_frame, text=f"{get_text('register_payment_for').format(nom=partenaire_nom)}", font=("Cairo", 20, "bold"), bg="#eaf0f6").pack(pady=10)
-        tk.Label(main_frame, text=f"{get_text('current_balance')}: {format_currency(solde_actuel)}", font=("Cairo", 14), bg="#eaf0f6").pack(pady=5)
+        tk.Label(main_frame, text=f"{get_text('register_payment_for').format(nom=partenaire_nom)}", font=("Cairo", 20, "bold"), bg=theme.FOND).pack(pady=10)
+        tk.Label(main_frame, text=f"{get_text('current_balance')}: {format_currency(solde_actuel)}", font=("Cairo", 14), bg=theme.FOND).pack(pady=5)
         
-        tk.Label(main_frame, text=get_text("amount_paid"), font=("Cairo", 14), bg="#eaf0f6").pack(pady=(10,0))
+        tk.Label(main_frame, text=get_text("amount_paid"), font=("Cairo", 14), bg=theme.FOND).pack(pady=(10,0))
         self.montant_var = tk.StringVar()
         montant_entry = tk.Entry(main_frame, textvariable=self.montant_var, font=("Cairo", 14), justify="center", width=20, relief="solid", bd=1)
         montant_entry.pack(pady=5)
         
-        tk.Button(main_frame, text=get_text("confirm_payment_button"), font=("Cairo", 14, "bold"), bg="#27ae60", fg="white", command=self.validate_payment).pack(pady=20, fill="x", ipady=5)
+        tk.Button(main_frame, text=get_text("confirm_payment_button"), font=("Cairo", 14, "bold"), bg=theme.VERT, fg="white", command=self.validate_payment).pack(pady=20, fill="x", ipady=5)
         
         self.center_window()
         montant_entry.focus_set()

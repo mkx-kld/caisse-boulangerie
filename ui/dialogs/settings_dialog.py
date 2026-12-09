@@ -11,36 +11,37 @@ from ..components.base_toplevel import DynamicToplevel
 from ..components.input_popups import CalculatorPopup
 from services.backup_service import sauvegarder, lister_sauvegardes
 from .user_dialogs import UtilisateursWindow, ChangerMotDePasseWindow
+import theme
 
 
 class ParametresWindow(DynamicToplevel):
     def __init__(self, parent):
         super().__init__(parent, title=get_text("settings_title"))
 
-        cadre = tk.Frame(self, bg="#ffffff", padx=30, pady=25)
+        cadre = tk.Frame(self, bg=theme.BLANC, padx=30, pady=25)
         cadre.pack(padx=20, pady=20, fill="both", expand=True)
 
-        tk.Label(cadre, text=get_text("settings_title"), font=("Cairo", 22, "bold"), bg="#ffffff", fg="#2c3e50").pack(pady=(0, 20))
+        tk.Label(cadre, text=get_text("settings_title"), font=("Cairo", 22, "bold"), bg=theme.BLANC, fg=theme.FONCE).pack(pady=(0, 20))
 
-        tk.Label(cadre, text=get_text("cash_float_label"), font=("Cairo", 16), bg="#ffffff").pack(anchor="e")
-        ligne = tk.Frame(cadre, bg="#ffffff"); ligne.pack(fill="x", pady=8)
+        tk.Label(cadre, text=get_text("cash_float_label"), font=("Cairo", 16), bg=theme.BLANC).pack(anchor="e")
+        ligne = tk.Frame(cadre, bg=theme.BLANC); ligne.pack(fill="x", pady=8)
         self.fonds_var = tk.StringVar(value=f"{get_fonds_de_caisse():g}")
         tk.Entry(ligne, textvariable=self.fonds_var, font=("Cairo", 20, "bold"), justify="center", relief="solid", bd=1, width=12).pack(side="right", ipady=6, fill="x", expand=True)
         tk.Button(ligne, text="✏️", font=("Cairo", 14), relief="flat", command=self._calculatrice).pack(side="right", padx=(0, 8))
 
-        tk.Button(cadre, text=get_text("save_button"), font=("Cairo", 16, "bold"), bg="#27ae60", fg="white", relief="flat", command=self._enregistrer).pack(fill="x", pady=(10, 0), ipady=6)
+        tk.Button(cadre, text=get_text("save_button"), font=("Cairo", 16, "bold"), bg=theme.VERT, fg="white", relief="flat", command=self._enregistrer).pack(fill="x", pady=(10, 0), ipady=6)
 
         # --- Comptes ---
         ttk.Separator(cadre, orient="horizontal").pack(fill="x", pady=20)
         cfg = {'font': ("Cairo", 15, "bold"), 'fg': "white", 'relief': "flat"}
-        tk.Button(cadre, text=get_text("users_button"), bg="#3498db", command=self._utilisateurs, **cfg).pack(fill="x", ipady=5, pady=3)
-        tk.Button(cadre, text=get_text("change_my_password_button"), bg="#3498db", command=self._mon_mot_de_passe, **cfg).pack(fill="x", ipady=5, pady=3)
+        tk.Button(cadre, text=get_text("users_button"), bg=theme.BLEU, command=self._utilisateurs, **cfg).pack(fill="x", ipady=5, pady=3)
+        tk.Button(cadre, text=get_text("change_my_password_button"), bg=theme.BLEU, command=self._mon_mot_de_passe, **cfg).pack(fill="x", ipady=5, pady=3)
 
         # --- Sauvegardes ---
         ttk.Separator(cadre, orient="horizontal").pack(fill="x", pady=20)
-        self.derniere_label = tk.Label(cadre, text="", font=("Cairo", 13), bg="#ffffff", fg="#7f8c8d")
+        self.derniere_label = tk.Label(cadre, text="", font=("Cairo", 13), bg=theme.BLANC, fg=theme.TEXTE_DISCRET)
         self.derniere_label.pack(anchor="e")
-        tk.Button(cadre, text=get_text("backup_now_button"), bg="#27ae60", command=self._sauvegarder, **cfg).pack(fill="x", ipady=5, pady=3)
+        tk.Button(cadre, text=get_text("backup_now_button"), bg=theme.VERT, command=self._sauvegarder, **cfg).pack(fill="x", ipady=5, pady=3)
         self._maj_derniere_sauvegarde()
         self.center_window()
 

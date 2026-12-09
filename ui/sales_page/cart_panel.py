@@ -6,10 +6,11 @@ from tkinter import ttk, messagebox
 from services.sales_service import SalesService
 from utils import format_currency
 from translations import get_text
+import theme
 
 class CartPanel(tk.Frame):
     def __init__(self, parent, controller, on_cart_update_callback):
-        super().__init__(parent, bg="#ffffff", bd=1, relief="solid", width=450)
+        super().__init__(parent, bg=theme.BLANC, bd=1, relief="solid", width=450)
         self.controller = controller
         self.on_cart_update = on_cart_update_callback
         self.sales_service = SalesService()
@@ -24,7 +25,7 @@ class CartPanel(tk.Frame):
         self._toggle_view_to_cart()
 
     def _create_widgets(self):
-        self.label_titre_milieu = tk.Label(self, text="", font=("Cairo", 24, "bold"), bg="white", fg="#2c3e50")
+        self.label_titre_milieu = tk.Label(self, text="", font=("Cairo", 24, "bold"), bg="white", fg=theme.FONCE)
         self.label_titre_milieu.grid(row=0, column=0, pady=10)
 
         tree_container = tk.Frame(self, bg="white")
@@ -65,10 +66,10 @@ class CartPanel(tk.Frame):
         self.panier_btn_frame.grid(row=2, column=0, pady=10)
         
         btn_panier_config = {'font': ("Cairo", 14, "bold"), 'pady': 8}
-        self.btn_suppr_article = tk.Button(self.panier_btn_frame, text=get_text("delete_product_button"), bg="#e74c3c", fg="white", command=self._delete_cart_item, **btn_panier_config)
-        self.btn_historique = tk.Button(self.panier_btn_frame, text=get_text("daily_log_button"), bg="#34495e", fg="white", command=self._toggle_view_to_history, **btn_panier_config)
-        self.btn_retour_panier = tk.Button(self.panier_btn_frame, text=get_text("return_to_cart_button"), bg="#34495e", fg="white", command=self._toggle_view_to_cart, **btn_panier_config)
-        self.btn_suppr_vente = tk.Button(self.panier_btn_frame, text=get_text("delete_sale_button"), bg="#c0392b", fg="white", command=self._delete_sale_from_history, **btn_panier_config)
+        self.btn_suppr_article = tk.Button(self.panier_btn_frame, text=get_text("delete_product_button"), bg=theme.ROUGE_CLAIR, fg="white", command=self._delete_cart_item, **btn_panier_config)
+        self.btn_historique = tk.Button(self.panier_btn_frame, text=get_text("daily_log_button"), bg=theme.BARRE, fg="white", command=self._toggle_view_to_history, **btn_panier_config)
+        self.btn_retour_panier = tk.Button(self.panier_btn_frame, text=get_text("return_to_cart_button"), bg=theme.BARRE, fg="white", command=self._toggle_view_to_cart, **btn_panier_config)
+        self.btn_suppr_vente = tk.Button(self.panier_btn_frame, text=get_text("delete_sale_button"), bg=theme.ROUGE, fg="white", command=self._delete_sale_from_history, **btn_panier_config)
 
     # --- Méthodes Publiques ---
     def add_item_to_cart(self, item):

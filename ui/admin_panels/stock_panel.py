@@ -9,11 +9,12 @@ import sqlite3
 
 from database.db_manager import execute_query, transaction
 from ui.components.input_popups import CalculatorPopup
-from ui.components.app_dialogs import TransformationStockWindow
+from ui.dialogs.stock_dialogs import TransformationStockWindow
+import theme
 
 class StockPanel(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, bg=theme.FOND)
         self.controller = controller
         self.main_controller = controller.controller if hasattr(controller, 'controller') else controller
         self.selected_produit = None
@@ -37,7 +38,7 @@ class StockPanel(tk.Frame):
 
     def creer_panneau_formulaire(self):
         # Cette fonction utilise maintenant les variables existantes, elle ne les recrée plus.
-        form_frame = tk.LabelFrame(self, text=f" {get_text('stock_operations_title')} ", font=("Cairo", 18, "bold"), bg="white", fg="#34495e", bd=2, relief="groove", padx=15, pady=15)
+        form_frame = tk.LabelFrame(self, text=f" {get_text('stock_operations_title')} ", font=("Cairo", 18, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove", padx=15, pady=15)
         form_frame.grid(row=0, column=0, padx=25, pady=(20,10), sticky="ew")
         form_frame.columnconfigure(1, weight=1)
         
@@ -45,7 +46,7 @@ class StockPanel(tk.Frame):
         font_entry = ("Cairo", 16)
 
         tk.Label(form_frame, text=get_text("selected_product_label"), font=font_label, bg="white").grid(row=0, column=5, padx=(20,5), pady=5, sticky="w")
-        tk.Label(form_frame, textvariable=self.nom_produit_var, font=(font_label[0], 16, 'bold'), bg="white", fg="#2980b9").grid(row=0, column=4, sticky="e")
+        tk.Label(form_frame, textvariable=self.nom_produit_var, font=(font_label[0], 16, 'bold'), bg="white", fg=theme.BLEU).grid(row=0, column=4, sticky="e")
         
         tk.Label(form_frame, text=get_text("quantity_label_stock"), font=font_label, bg="white").grid(row=0, column=3, padx=(20,5), pady=5, sticky="w")
         qte_entry = ttk.Entry(form_frame, textvariable=self.qte_var, font=font_entry, justify="center", width=10)
@@ -58,17 +59,17 @@ class StockPanel(tk.Frame):
         self.label_fournisseur = tk.Label(form_frame, text=get_text("supplier_label"), font=font_label, bg="white")
         self.fournisseur_combo = ttk.Combobox(form_frame, textvariable=self.fournisseur_var, values=list(self.fournisseurs_map.keys()), state="readonly", font=font_entry, justify="center", width=15)
         
-        self.btn_valider = tk.Button(form_frame, text=get_text("add_button_stock"), font=("Cairo", 16, "bold"), bg="#27ae60", fg="white", relief="flat", width=15, height=2, command=self.valider_ajout)
+        self.btn_valider = tk.Button(form_frame, text=get_text("add_button_stock"), font=("Cairo", 16, "bold"), bg=theme.VERT, fg="white", relief="flat", width=15, height=2, command=self.valider_ajout)
         self.btn_valider.grid(row=0, column=0, rowspan=2, padx=(15, 20), pady=5)
 
     def creer_panneau_liste_et_historique(self):
-        main_liste_frame = tk.Frame(self, bg="#eaf0f6")
+        main_liste_frame = tk.Frame(self, bg=theme.FOND)
         main_liste_frame.grid(row=1, column=0, rowspan=2, padx=25, pady=10, sticky="nsew")
         main_liste_frame.columnconfigure(0, weight=1)
         main_liste_frame.columnconfigure(1, weight=1)
         main_liste_frame.rowconfigure(0, weight=1)
         
-        liste_produits_frame = tk.LabelFrame(main_liste_frame, text=f" {get_text('product_list_title')} ", font=("Cairo", 16, "bold"), bg="white", fg="#34495e", bd=2, relief="groove")
+        liste_produits_frame = tk.LabelFrame(main_liste_frame, text=f" {get_text('product_list_title')} ", font=("Cairo", 16, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove")
         liste_produits_frame.grid(row=0, column=0, padx=(0, 10), sticky="nsew")
         liste_produits_frame.rowconfigure(0, weight=1); liste_produits_frame.columnconfigure(0, weight=1)
         
@@ -84,7 +85,7 @@ class StockPanel(tk.Frame):
         self.produits_tree.configure(yscrollcommand=scrollbar_produits.set)
         self.produits_tree.bind("<<TreeviewSelect>>", self.on_produit_select)
         
-        historique_frame = tk.LabelFrame(main_liste_frame, text=f" {get_text('stock_entry_log_title')} ", font=("Cairo", 16, "bold"), bg="white", fg="#34495e", bd=2, relief="groove")
+        historique_frame = tk.LabelFrame(main_liste_frame, text=f" {get_text('stock_entry_log_title')} ", font=("Cairo", 16, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove")
         historique_frame.grid(row=0, column=1, padx=(10, 0), sticky="nsew")
         historique_frame.rowconfigure(0, weight=1); historique_frame.columnconfigure(0, weight=1)
         

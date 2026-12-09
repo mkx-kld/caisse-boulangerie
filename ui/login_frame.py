@@ -9,47 +9,48 @@ import os
 from translations import get_text
 from services.auth_service import connecter, secondes_de_blocage
 from .dialogs.user_dialogs import ChangerMotDePasseWindow
+import theme
 
 class LoginFrame(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, bg=theme.FOND)
         self.controller = controller
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
         
-        login_card = tk.Frame(self, bg="#ffffff", bd=1, relief="solid", highlightbackground="#d0d0d0", highlightthickness=1)
+        login_card = tk.Frame(self, bg=theme.BLANC, bd=1, relief="solid", highlightbackground="#d0d0d0", highlightthickness=1)
         login_card.grid(row=0, column=0)
 
-        content = tk.Frame(login_card, bg="#ffffff", padx=50, pady=40)
+        content = tk.Frame(login_card, bg=theme.BLANC, padx=50, pady=40)
         content.pack()
 
         # --- Titre et Logo ---
-        title_frame = tk.Frame(content, bg="#ffffff")
+        title_frame = tk.Frame(content, bg=theme.BLANC)
         title_frame.pack(pady=(0, 40))
         
         try:
             logo_path = os.path.join("assets", "logo_boulangerie.png")
             if os.path.exists(logo_path):
                 self.logo_image = ImageTk.PhotoImage(Image.open(logo_path).resize((80, 80)))
-                tk.Label(title_frame, image=self.logo_image, bg="#ffffff").pack(side="right", padx=(0, 15))
+                tk.Label(title_frame, image=self.logo_image, bg=theme.BLANC).pack(side="right", padx=(0, 15))
             else:
-                tk.Label(title_frame, text="🥐", font=("Arial", 40), bg="#ffffff").pack(side="right", padx=(0, 15))
+                tk.Label(title_frame, text="🥐", font=("Arial", 40), bg=theme.BLANC).pack(side="right", padx=(0, 15))
         except Exception:
-            tk.Label(title_frame, text="🥐", font=("Arial", 40), bg="#ffffff").pack(side="right", padx=(0, 15))
+            tk.Label(title_frame, text="🥐", font=("Arial", 40), bg=theme.BLANC).pack(side="right", padx=(0, 15))
 
-        tk.Label(title_frame, text=get_text("login_title"), font=("Cairo", 32, "bold"), bg="#ffffff", fg="#2c3e50").pack(side="right")
+        tk.Label(title_frame, text=get_text("login_title"), font=("Cairo", 32, "bold"), bg=theme.BLANC, fg=theme.FONCE).pack(side="right")
 
         # --- Champs de saisie ---
         entry_font = ("Cairo", 16)
         label_font = ("Cairo", 14)
         
-        tk.Label(content, text=get_text("username_label"), font=label_font, bg="#ffffff", fg="#2c3e50").pack(anchor="e", pady=(10, 0))
-        self.entry_user = tk.Entry(content, font=entry_font, justify="right", width=25, relief="solid", bd=1, bg="#f8f9fa")
+        tk.Label(content, text=get_text("username_label"), font=label_font, bg=theme.BLANC, fg=theme.FONCE).pack(anchor="e", pady=(10, 0))
+        self.entry_user = tk.Entry(content, font=entry_font, justify="right", width=25, relief="solid", bd=1, bg=theme.FOND)
         self.entry_user.pack(ipady=8)
 
-        tk.Label(content, text=get_text("password_label"), font=label_font, bg="#ffffff", fg="#2c3e50").pack(anchor="e", pady=(10, 0))
-        self.entry_pass = tk.Entry(content, show="●", font=entry_font, justify="right", width=25, relief="solid", bd=1, bg="#f8f9fa")
+        tk.Label(content, text=get_text("password_label"), font=label_font, bg=theme.BLANC, fg=theme.FONCE).pack(anchor="e", pady=(10, 0))
+        self.entry_pass = tk.Entry(content, show="●", font=entry_font, justify="right", width=25, relief="solid", bd=1, bg=theme.FOND)
         self.entry_pass.pack(ipady=8)
         
         self.entry_user.bind("<Return>", lambda event: self.entry_pass.focus_set())
@@ -57,7 +58,7 @@ class LoginFrame(tk.Frame):
 
         # --- Bouton de connexion ---
         self.login_button = tk.Button(content, text=get_text("login_button"), font=("Cairo", 18, "bold"), 
-                                       bg="#27ae60", fg="white", 
+                                       bg=theme.VERT, fg="white", 
                                        activebackground="#2ecc71", activeforeground="white",
                                        width=20, relief="flat", command=self.verifier_connexion)
         self.login_button.pack(pady=(40, 20), ipady=8)

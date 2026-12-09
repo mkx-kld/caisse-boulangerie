@@ -14,10 +14,11 @@ from .admin_panels.clotures_panel import CloturesPanel
 from .vendeur_frame import VendeurFrame
 from .dialogs.settings_dialog import ParametresWindow
 from translations import get_text
+import theme
 
 class AdminFrame(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#f4f4f4")
+        super().__init__(parent, bg=theme.FOND)
         self.controller = controller
 
         self.rowconfigure(1, weight=1)
@@ -28,7 +29,7 @@ class AdminFrame(tk.Frame):
         self.menu.grid(row=0, column=0, sticky="ew")
 
         # --- Conteneur pour le contenu principal ---
-        self.content = tk.Frame(self, bg="#ffffff")
+        self.content = tk.Frame(self, bg=theme.BLANC)
         self.content.grid(row=1, column=0, sticky="nsew")
         self.content.grid_rowconfigure(0, weight=1)
         self.content.grid_columnconfigure(0, weight=1)
@@ -52,14 +53,14 @@ class AdminFrame(tk.Frame):
         # --- Création des boutons du menu ---
         btn_config = {'font': ("Cairo", 16), 'fg': 'white', 'padx': 20, 'pady': 5, 'relief': 'flat'}
         
-        tk.Button(self.menu, text="🛒 واجهة البيع", bg="#27ae60", **btn_config, command=self.afficher_vendeur).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text="📦 المنتجات", bg="#3498db", **btn_config, command=self.afficher_produits).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text="📈 المخزون", bg="#8e44ad", **btn_config, command=self.afficher_stock).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text="🤝 الشركاء", bg="#16a085", **btn_config, command=self.afficher_partenaires).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text="👷 الموظفين", bg="#f39c12", **btn_config, command=self.afficher_employes).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text="📊 النشاط اليومي", bg="#c0392b", **btn_config, command=self.afficher_activites).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text=get_text("closures_history_button"), bg="#2c3e50", **btn_config, command=self.afficher_clotures).pack(side="right", padx=10, pady=5)
-        tk.Button(self.menu, text=get_text("settings_button"), bg="#34495e", **btn_config, command=self.ouvrir_parametres).pack(side="left", padx=10, pady=5)
+        tk.Button(self.menu, text="🛒 واجهة البيع", bg=theme.VERT, **btn_config, command=self.afficher_vendeur).pack(side="right", padx=10, pady=5)
+        tk.Button(self.menu, text="📦 المنتجات", bg=theme.BLEU, **btn_config, command=self.afficher_produits).pack(side="right", padx=10, pady=5)
+        tk.Button(self.menu, text="📈 المخزون", bg=theme.VIOLET_NAV, **btn_config, command=self.afficher_stock).pack(side="right", padx=10, pady=5)
+        tk.Button(self.menu, text="🤝 الشركاء", bg=theme.TURQUOISE, **btn_config, command=self.afficher_partenaires).pack(side="right", padx=10, pady=5)
+        tk.Button(self.menu, text="👷 الموظفين", bg=theme.ORANGE, **btn_config, command=self.afficher_employes).pack(side="right", padx=10, pady=5)
+        tk.Button(self.menu, text="📊 النشاط اليومي", bg=theme.ROUGE, **btn_config, command=self.afficher_activites).pack(side="right", padx=10, pady=5)
+        tk.Button(self.menu, text=get_text("closures_history_button"), bg=theme.FONCE, **btn_config, command=self.afficher_clotures).pack(side="right", padx=10, pady=5)
+        tk.Button(self.menu, text=get_text("settings_button"), bg=theme.BARRE, **btn_config, command=self.ouvrir_parametres).pack(side="left", padx=10, pady=5)
 
 
         # Afficher la page par défaut au lancement

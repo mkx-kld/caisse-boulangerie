@@ -7,10 +7,11 @@ import os
 from PIL import Image, ImageTk, ImageOps
 from services.sales_service import SalesService
 from utils import format_currency
+import theme
 
 class ProductPanel(tk.Frame):
     def __init__(self, parent, on_product_select_callback):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, bg=theme.FOND)
         self.on_product_select = on_product_select_callback
         self.sales_service = SalesService()
         self.images_produits = []
@@ -22,21 +23,21 @@ class ProductPanel(tk.Frame):
         self.load_data()
 
     def _create_widgets(self):
-        self.categorie_frame = tk.Frame(self, bg="#eaf0f6")
+        self.categorie_frame = tk.Frame(self, bg=theme.FOND)
         self.categorie_frame.grid(row=0, column=0, sticky="ew", pady=(0, 10))
 
-        product_container = tk.Frame(self, bg="#ffffff", bd=1, relief="solid")
+        product_container = tk.Frame(self, bg=theme.BLANC, bd=1, relief="solid")
         product_container.grid(row=1, column=0, sticky="nsew")
         product_container.rowconfigure(0, weight=1)
         product_container.columnconfigure(0, weight=1)
 
-        canvas = tk.Canvas(product_container, bg="#ffffff", highlightthickness=0)
+        canvas = tk.Canvas(product_container, bg=theme.BLANC, highlightthickness=0)
         canvas.grid(row=0, column=0, sticky="nsew")
         scrollbar = ttk.Scrollbar(product_container, orient="vertical", command=canvas.yview)
         scrollbar.grid(row=0, column=1, sticky="ns")
         canvas.configure(yscrollcommand=scrollbar.set)
         
-        self.produit_frame = tk.Frame(canvas, bg="#ffffff")
+        self.produit_frame = tk.Frame(canvas, bg=theme.BLANC)
         self.frame_id = canvas.create_window((0, 0), window=self.produit_frame, anchor="nw")
         
         canvas.bind("<Configure>", lambda e: canvas.itemconfig(self.frame_id, width=e.width))
@@ -53,7 +54,7 @@ class ProductPanel(tk.Frame):
             widget.destroy()
             
         self.liste_categories = self.sales_service.get_categories_for_sale()
-        cat_btn_config = {'font': ("Cairo", 14, "bold"), 'relief': 'raised', 'bd': 1, 'bg': '#bdc3c7', 'activebackground': '#3498db', 'pady': 10}
+        cat_btn_config = {'font': ("Cairo", 14, "bold"), 'relief': 'raised', 'bd': 1, 'bg': '#bdc3c7', 'activebackground': theme.BLEU, 'pady': 10}
         for cat in self.liste_categories:
             btn = tk.Button(self.categorie_frame, text=cat, **cat_btn_config, command=lambda c=cat: self._load_products_by_category(c))
             btn.pack(side="right", fill="x", expand=True, padx=2)
@@ -66,7 +67,7 @@ class ProductPanel(tk.Frame):
         produits = self.sales_service.get_products_by_category(categorie)
         row, col = 0, 0
         for produit_id, nom, prix, photo_path in produits:
-            card = tk.Frame(self.produit_frame, bg="#ecf0f1", bd=1, relief="solid")
+            card = tk.Frame(self.produit_frame, bg=theme.FOND, bd=1, relief="solid")
             card.grid(row=row, column=col, padx=10, pady=10)
             
             photo_image = None
@@ -86,7 +87,7 @@ class ProductPanel(tk.Frame):
             
             img_button = tk.Button(card, image=photo_image, bg="white", relief="flat", command=command)
             img_button.pack(padx=5, pady=5)
-            tk.Label(card, text=f"{nom}\n{format_currency(prix)}", font=("Cairo", 14, "bold"), bg="#ecf0f1").pack(pady=(0, 5))
+            tk.Label(card, text=f"{nom}\n{format_currency(prix)}", font=("Cairo", 14, "bold"), bg=theme.FOND).pack(pady=(0, 5))
             
             col += 1
             if col == 5:

@@ -7,8 +7,9 @@ from tkinter import ttk, messagebox
 from translations import get_text
 from services import auth_service
 from ..components.base_toplevel import DynamicToplevel
+import theme
 
-FOND = "#eaf0f6"
+FOND = theme.FOND
 POLICE = ("Cairo", 14)
 
 
@@ -33,9 +34,9 @@ class ChangerMotDePasseWindow(DynamicToplevel):
 
         cadre = tk.Frame(self, bg="white", padx=25, pady=20)
         cadre.pack(padx=15, pady=15)
-        tk.Label(cadre, text=get_text("change_password_title"), font=("Cairo", 20, "bold"), bg="white", fg="#2c3e50").grid(row=0, column=0, columnspan=2, pady=(0, 10))
+        tk.Label(cadre, text=get_text("change_password_title"), font=("Cairo", 20, "bold"), bg="white", fg=theme.FONCE).grid(row=0, column=0, columnspan=2, pady=(0, 10))
         if ancien is not None:
-            tk.Label(cadre, text=get_text("change_password_required"), font=("Cairo", 13), bg="white", fg="#c0392b", wraplength=420).grid(row=1, column=0, columnspan=2, pady=(0, 10))
+            tk.Label(cadre, text=get_text("change_password_required"), font=("Cairo", 13), bg="white", fg=theme.ROUGE, wraplength=420).grid(row=1, column=0, columnspan=2, pady=(0, 10))
 
         row = 2
         self.ancien_var = None
@@ -45,7 +46,7 @@ class ChangerMotDePasseWindow(DynamicToplevel):
         self.confirm_var, entry_confirm = _champ_mdp(cadre, get_text("confirm_password_label"), row); row += 1
         entry_confirm.bind("<Return>", lambda e: self._valider())
 
-        tk.Button(cadre, text=get_text("save_button"), font=("Cairo", 16, "bold"), bg="#27ae60", fg="white", relief="flat",
+        tk.Button(cadre, text=get_text("save_button"), font=("Cairo", 16, "bold"), bg=theme.VERT, fg="white", relief="flat",
                   command=self._valider).grid(row=row, column=0, columnspan=2, sticky="ew", pady=(15, 0), ipady=6)
         self.center_window()
         (premier if ancien is None else entry_nouveau).focus_set()
@@ -80,7 +81,7 @@ class NouvelUtilisateurWindow(DynamicToplevel):
         self.role_var = tk.StringVar(value=get_text("role_seller"))
         ttk.Combobox(cadre, textvariable=self.role_var, values=list(self.roles), state="readonly", font=("Cairo", 13), width=20).grid(row=2, column=0, pady=6)
 
-        tk.Button(cadre, text=get_text("add_user_button"), font=("Cairo", 16, "bold"), bg="#27ae60", fg="white", relief="flat",
+        tk.Button(cadre, text=get_text("add_user_button"), font=("Cairo", 16, "bold"), bg=theme.VERT, fg="white", relief="flat",
                   command=self._valider).grid(row=3, column=0, columnspan=2, sticky="ew", pady=(15, 0), ipady=6)
         self.center_window(); nom_entry.focus_set()
 
@@ -97,9 +98,9 @@ class MotDePasseProvisoireWindow(DynamicToplevel):
         super().__init__(parent, title=f"{get_text('reset_password_button')} - {username}")
         self.user_id = user_id
         cadre = tk.Frame(self, bg="white", padx=25, pady=20); cadre.pack(padx=15, pady=15)
-        tk.Label(cadre, text=username, font=("Cairo", 18, "bold"), bg="white", fg="#2c3e50").grid(row=0, column=0, columnspan=2, pady=(0, 10))
+        tk.Label(cadre, text=username, font=("Cairo", 18, "bold"), bg="white", fg=theme.FONCE).grid(row=0, column=0, columnspan=2, pady=(0, 10))
         self.mdp_var, entry = _champ_mdp(cadre, get_text("temporary_password_label"), 1)
-        tk.Button(cadre, text=get_text("save_button"), font=("Cairo", 16, "bold"), bg="#3498db", fg="white", relief="flat",
+        tk.Button(cadre, text=get_text("save_button"), font=("Cairo", 16, "bold"), bg=theme.BLEU, fg="white", relief="flat",
                   command=self._valider).grid(row=2, column=0, columnspan=2, sticky="ew", pady=(15, 0), ipady=6)
         self.center_window(); entry.focus_set()
 
@@ -116,7 +117,7 @@ class UtilisateursWindow(DynamicToplevel):
         super().__init__(parent, title=get_text("users_title"))
         self.connecte_id = utilisateur_connecte_id
 
-        tk.Label(self, text=get_text("users_title"), font=("Cairo", 22, "bold"), bg=FOND, fg="#2c3e50").pack(pady=(15, 5))
+        tk.Label(self, text=get_text("users_title"), font=("Cairo", 22, "bold"), bg=FOND, fg=theme.FONCE).pack(pady=(15, 5))
         cadre = tk.Frame(self, bg="white", bd=1, relief="solid"); cadre.pack(padx=20, pady=10, fill="both", expand=True)
 
         style = ttk.Style(self)
@@ -125,14 +126,14 @@ class UtilisateursWindow(DynamicToplevel):
         self.tree = ttk.Treeview(cadre, columns=("changer", "role", "nom"), show="headings", style="Users.Treeview", height=8)
         for col, texte, largeur in (("nom", get_text("username_col"), 200), ("role", get_text("role_col"), 120), ("changer", get_text("must_change_col"), 200)):
             self.tree.heading(col, text=texte, anchor="center"); self.tree.column(col, width=largeur, anchor="center")
-        self.tree.tag_configure("provisoire", foreground="#e67e22")
+        self.tree.tag_configure("provisoire", foreground=theme.ORANGE_FONCE)
         self.tree.pack(fill="both", expand=True)
 
         boutons = tk.Frame(self, bg=FOND); boutons.pack(pady=(5, 15), padx=20, fill="x")
         cfg = {'font': ("Cairo", 14, "bold"), 'fg': 'white', 'relief': 'flat', 'pady': 6}
-        tk.Button(boutons, text=get_text("add_user_button"), bg="#27ae60", command=self._ajouter, **cfg).pack(side="right", expand=True, fill="x", padx=3)
-        tk.Button(boutons, text=get_text("reset_password_button"), bg="#3498db", command=self._reinitialiser, **cfg).pack(side="right", expand=True, fill="x", padx=3)
-        tk.Button(boutons, text=get_text("delete_user_button"), bg="#c0392b", command=self._supprimer, **cfg).pack(side="right", expand=True, fill="x", padx=3)
+        tk.Button(boutons, text=get_text("add_user_button"), bg=theme.VERT, command=self._ajouter, **cfg).pack(side="right", expand=True, fill="x", padx=3)
+        tk.Button(boutons, text=get_text("reset_password_button"), bg=theme.BLEU, command=self._reinitialiser, **cfg).pack(side="right", expand=True, fill="x", padx=3)
+        tk.Button(boutons, text=get_text("delete_user_button"), bg=theme.ROUGE, command=self._supprimer, **cfg).pack(side="right", expand=True, fill="x", padx=3)
 
         self._charger()
         self.center_window()

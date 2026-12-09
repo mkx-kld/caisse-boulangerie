@@ -11,10 +11,11 @@ from translations import get_text
 from services.partner_service import PartnerService
 from utils import format_currency
 from ..dialogs.credit_dialogs import CreateOrEditPrivateClientDialog, RecordPaymentDialog, AddSaleToCreditDialog
+import theme
 
 class CreditManagementFrame(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#eaf0f6")
+        super().__init__(parent, bg=theme.FOND)
         self.controller = controller
         self.main_controller = controller.main_controller
         self.partner_service = PartnerService()
@@ -26,7 +27,7 @@ class CreditManagementFrame(tk.Frame):
 
         self.columnconfigure(0, weight=1); self.columnconfigure(1, weight=2); self.columnconfigure(2, weight=1)
         self.rowconfigure(1, weight=1)
-        tk.Label(self, text=get_text("credit_management_title"), font=("Cairo", 24, "bold"), bg="#eaf0f6").grid(row=0, column=0, columnspan=3, pady=20)
+        tk.Label(self, text=get_text("credit_management_title"), font=("Cairo", 24, "bold"), bg=theme.FOND).grid(row=0, column=0, columnspan=3, pady=20)
         
         self.create_daily_history_panel()
         self.create_client_history_panel()
@@ -65,9 +66,9 @@ class CreditManagementFrame(tk.Frame):
         
         action_frame = tk.Frame(middle_frame, bg="white")
         action_frame.grid(row=1, column=0, pady=(10,0), sticky="ew")
-        self.add_sale_button = tk.Button(action_frame, text="➕ " + get_text("add_delivery_button"), state="disabled", command=self.add_sale_to_client, **self.btn_config, bg="#e67e22")
+        self.add_sale_button = tk.Button(action_frame, text="➕ " + get_text("add_delivery_button"), state="disabled", command=self.add_sale_to_client, **self.btn_config, bg=theme.ORANGE_FONCE)
         self.add_sale_button.pack(side="left", expand=True, fill="x", padx=(0,2))
-        self.payment_button = tk.Button(action_frame, text="💰 " + get_text("process_payment_button"), state="disabled", command=self.record_payment, **self.btn_config, bg="#16a085")
+        self.payment_button = tk.Button(action_frame, text="💰 " + get_text("process_payment_button"), state="disabled", command=self.record_payment, **self.btn_config, bg=theme.TURQUOISE)
         self.payment_button.pack(side="left", expand=True, fill="x", padx=(2,0))
 
     def create_client_list_panel(self):
@@ -85,10 +86,10 @@ class CreditManagementFrame(tk.Frame):
 
         btn_frame = tk.Frame(right_frame, bg="white")
         btn_frame.grid(row=1, column=0, pady=(10,0), sticky="ew")
-        tk.Button(btn_frame, text="➕ " + get_text("create_private_client_button"), command=self.create_private_client, **self.btn_config, bg="#27ae60").pack(side="left", expand=True, fill='x', padx=2)
-        self.edit_button = tk.Button(btn_frame, text="📝 " + get_text("edit_client_title"), command=self.edit_private_client, state="disabled", **self.btn_config, bg="#3498db")
+        tk.Button(btn_frame, text="➕ " + get_text("create_private_client_button"), command=self.create_private_client, **self.btn_config, bg=theme.VERT).pack(side="left", expand=True, fill='x', padx=2)
+        self.edit_button = tk.Button(btn_frame, text="📝 " + get_text("edit_client_title"), command=self.edit_private_client, state="disabled", **self.btn_config, bg=theme.BLEU)
         self.edit_button.pack(side="left", expand=True, fill='x', padx=2)
-        self.delete_button = tk.Button(btn_frame, text="🗑️ " + get_text("delete_button"), command=self.delete_private_client, state="disabled", **self.btn_config, bg="#c0392b")
+        self.delete_button = tk.Button(btn_frame, text="🗑️ " + get_text("delete_button"), command=self.delete_private_client, state="disabled", **self.btn_config, bg=theme.ROUGE)
         self.delete_button.pack(side="left", expand=True, fill='x', padx=2)
         
     def on_date_select(self, event=None):
