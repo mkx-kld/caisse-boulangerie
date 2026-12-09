@@ -1,95 +1,167 @@
 # Fichier: ui/sales_page/product_panel.py
-# Rôle: Affiche les catégories et les produits. Notifie le parent lorsqu'un produit est sélectionné.
+# Rôle: Catégories en onglets + cartes produits. Un clic sur une carte ajoute 1 produit au panier.
+#       Une pastille bleue sur la carte montre combien il y en a déjà dans le panier.
 
 import tkinter as tk
 from tkinter import ttk
-import os
-from PIL import Image, ImageTk, ImageOps
+
 from services.sales_service import SalesService
-from utils import format_currency
+from translations import get_text
+from utils import format_currency, nombre_simple
+from ui.components.icones import image_produit
 import theme
 
+LARGEUR_CARTE = 210
+HAUTEUR_CARTE = 140
+ESPACE = 12
+
+
 class ProductPanel(tk.Frame):
-    def __init__(self, parent, on_product_select_callback):
+    def __init__(self, parent, on_product_click):
         super().__init__(parent, bg=theme.FOND)
-        self.on_product_select = on_product_select_callback
-        self.sales_service = SalesService()
-        self.images_produits = []
+        self.on_product_click = on_product_click
+        self.categorie_active = None
+        self.cartes = []            # [(frame, produit)]
+        self.pastilles = {}         # id produit -> Label de la pastille
+        self.quantites = {}         # id produit -> quantité dans le panier
+        self.nb_colonnes = 0
 
         self.rowconfigure(1, weight=1)
         self.columnconfigure(0, weight=1)
-
-        self._create_widgets()
+        self._creer_widgets()
         self.load_data()
 
-    def _create_widgets(self):
-        self.categorie_frame = tk.Frame(self, bg=theme.FOND)
-        self.categorie_frame.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+    # --- Construction ---
+    def _creer_widgets(self):
+        self.onglets = tk.Frame(self, bg=theme.FOND)
+        self.onglets.grid(row=0, column=0, sticky="ew", pady=(0, 12))
 
-        product_container = tk.Frame(self, bg=theme.BLANC, bd=1, relief="solid")
-        product_container.grid(row=1, column=0, sticky="nsew")
-        product_container.rowconfigure(0, weight=1)
-        product_container.columnconfigure(0, weight=1)
+        zone = tk.Frame(self, bg=theme.FOND)
+        zone.grid(row=1, column=0, sticky="nsew")
+        zone.rowconfigure(0, weight=1)
+        zone.columnconfigure(0, weight=1)
 
-        canvas = tk.Canvas(product_container, bg=theme.BLANC, highlightthickness=0)
-        canvas.grid(row=0, column=0, sticky="nsew")
-        scrollbar = ttk.Scrollbar(product_container, orient="vertical", command=canvas.yview)
-        scrollbar.grid(row=0, column=1, sticky="ns")
-        canvas.configure(yscrollcommand=scrollbar.set)
-        
-        self.produit_frame = tk.Frame(canvas, bg=theme.BLANC)
-        self.frame_id = canvas.create_window((0, 0), window=self.produit_frame, anchor="nw")
-        
-        canvas.bind("<Configure>", lambda e: canvas.itemconfig(self.frame_id, width=e.width))
-        self.produit_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        self.canvas = tk.Canvas(zone, bg=theme.FOND, highlightthickness=0)
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+        barre = ttk.Scrollbar(zone, orient="vertical", command=self.canvas.yview)
+        barre.grid(row=0, column=1, sticky="ns")
+        self.canvas.configure(yscrollcommand=barre.set)
 
+        self.grille = tk.Frame(self.canvas, bg=theme.FOND)
+        self.fenetre_grille = self.canvas.create_window((0, 0), window=self.grille, anchor="ne")
+        self.canvas.bind("<Configure>", self._on_resize)
+        self.grille.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        # Molette de la souris
+        self.canvas.bind("<Enter>", lambda e: self.canvas.bind_all("<MouseWheel>", self._molette))
+        self.canvas.bind("<Leave>", lambda e: self.canvas.unbind_all("<MouseWheel>"))
+
+    def _molette(self, event):
+        if self.grille.winfo_height() > self.canvas.winfo_height():
+            self.canvas.yview_scroll(int(-event.delta / 120), "units")
+
+    # --- Données ---
     def load_data(self):
-        """Charge les catégories et les produits de la première catégorie."""
-        self._load_categories()
-        if self.liste_categories:
-            self._load_products_by_category(self.liste_categories[0])
+        """Recharge les catégories et garde la catégorie choisie si elle existe encore."""
+        self.categories = SalesService.get_categories_for_sale()
+        if self.categorie_active not in self.categories:
+            self.categorie_active = self.categories[0] if self.categories else None
+        self._dessiner_onglets()
+        self._charger_produits()
 
-    def _load_categories(self):
-        for widget in self.categorie_frame.winfo_children():
-            widget.destroy()
-            
-        self.liste_categories = self.sales_service.get_categories_for_sale()
-        cat_btn_config = {'font': ("Cairo", 14, "bold"), 'relief': 'raised', 'bd': 1, 'bg': '#bdc3c7', 'activebackground': theme.BLEU, 'pady': 10}
-        for cat in self.liste_categories:
-            btn = tk.Button(self.categorie_frame, text=cat, **cat_btn_config, command=lambda c=cat: self._load_products_by_category(c))
-            btn.pack(side="right", fill="x", expand=True, padx=2)
+    def _dessiner_onglets(self):
+        for w in self.onglets.winfo_children():
+            w.destroy()
+        for cat in self.categories:
+            actif = cat == self.categorie_active
+            tk.Button(
+                self.onglets, text=cat, font=(theme.POLICE, 15, "bold"), relief="flat", bd=0, cursor="hand2",
+                bg=theme.BLEU if actif else theme.BLANC, fg=theme.BLANC if actif else theme.FONCE,
+                activebackground=theme.BLEU, activeforeground=theme.BLANC,
+                highlightthickness=2, highlightbackground=theme.BLEU if actif else theme.BORDURE,
+                padx=22, pady=4, command=lambda c=cat: self.choisir_categorie(c),
+            ).pack(side="right", padx=(0, 10))
 
-    def _load_products_by_category(self, categorie):
-        for widget in self.produit_frame.winfo_children():
-            widget.destroy()
-        self.images_produits.clear()
-        
-        produits = self.sales_service.get_products_by_category(categorie)
-        row, col = 0, 0
-        for produit_id, nom, prix, photo_path in produits:
-            card = tk.Frame(self.produit_frame, bg=theme.FOND, bd=1, relief="solid")
-            card.grid(row=row, column=col, padx=10, pady=10)
-            
-            photo_image = None
-            if photo_path and os.path.exists(photo_path):
-                try:
-                    img = Image.open(photo_path)
-                    img = ImageOps.exif_transpose(img)
-                    img.thumbnail((140, 120))
-                    photo_image = ImageTk.PhotoImage(img)
-                    self.images_produits.append(photo_image)
-                except Exception:
-                    photo_image = None
-            
-            # Utilise une fonction lambda pour passer les données au callback
-            # Le prix est gardé tel quel (pas de int() qui couperait 12.50 en 12)
-            command = lambda i=produit_id, n=nom, p=float(prix or 0): self.on_product_select({'id': i, 'nom': n, 'prix': p})
-            
-            img_button = tk.Button(card, image=photo_image, bg="white", relief="flat", command=command)
-            img_button.pack(padx=5, pady=5)
-            tk.Label(card, text=f"{nom}\n{format_currency(prix)}", font=("Cairo", 14, "bold"), bg=theme.FOND).pack(pady=(0, 5))
-            
-            col += 1
-            if col == 5:
-                col = 0
-                row += 1
+    def choisir_categorie(self, categorie):
+        self.categorie_active = categorie
+        self._dessiner_onglets()
+        self._charger_produits()
+
+    def _charger_produits(self):
+        for w in self.grille.winfo_children():
+            w.destroy()
+        self.cartes.clear()
+        self.pastilles.clear()
+        if not self.categorie_active:
+            tk.Label(self.grille, text=get_text("no_products_in_category"), font=(theme.POLICE, 15),
+                     bg=theme.FOND, fg=theme.TEXTE_DISCRET).grid(row=0, column=0, padx=20, pady=40)
+            return
+        for produit_id, nom, prix, photo_path in SalesService.get_products_by_category(self.categorie_active):
+            produit = {'id': produit_id, 'nom': nom, 'prix': float(prix or 0), 'photo': photo_path}
+            self.cartes.append((self._creer_carte(produit), produit))
+        self.nb_colonnes = 0
+        self._placer_cartes()
+        self.canvas.yview_moveto(0)
+
+    def _creer_carte(self, produit):
+        carte = tk.Frame(self.grille, bg=theme.BLANC, width=LARGEUR_CARTE, height=HAUTEUR_CARTE, cursor="hand2",
+                         highlightthickness=2, highlightbackground=theme.BLANC, highlightcolor=theme.BLEU)
+        carte.grid_propagate(False)
+        carte.columnconfigure(1, weight=1)
+        carte.rowconfigure(0, weight=1)
+
+        icone = tk.Label(carte, image=image_produit(produit['photo'], self.categorie_active, 56), bg=theme.BLANC)
+        icone.grid(row=0, column=2, padx=(6, 12), pady=(12, 0), sticky="ne")
+        nom = tk.Label(carte, text=produit['nom'], font=(theme.POLICE, 13, "bold"), bg=theme.BLANC, fg=theme.FONCE,
+                       justify="right", anchor="ne", wraplength=LARGEUR_CARTE - 96)
+        nom.grid(row=0, column=0, columnspan=2, sticky="nsew", pady=(8, 0))
+        prix = tk.Label(carte, text=format_currency(produit['prix']), font=(theme.POLICE, 16, "bold"),
+                        bg=theme.BLANC, fg=theme.VERT, anchor="e")
+        prix.grid(row=1, column=1, columnspan=2, sticky="se", padx=12, pady=(0, 6))
+
+        pastille = tk.Label(carte, text="", font=(theme.POLICE, 12, "bold"), bg=theme.BLEU, fg=theme.BLANC, padx=8)
+        self.pastilles[produit['id']] = pastille
+        self._maj_pastille(produit['id'])
+
+        def clic(_event=None, p=produit):
+            self.on_product_click(p)
+
+        def survol(actif, c=carte):
+            c.configure(highlightbackground=theme.BLEU if actif else theme.BLANC)
+
+        for w in (carte, icone, nom, prix, pastille):
+            w.bind("<Button-1>", clic)
+            w.bind("<Enter>", lambda e: survol(True))
+            w.bind("<Leave>", lambda e: survol(False))
+        return carte
+
+    def _on_resize(self, event):
+        self.canvas.coords(self.fenetre_grille, event.width, 0)  # grille collée à droite (lecture arabe)
+        self._placer_cartes()
+
+    def _placer_cartes(self):
+        largeur = max(self.canvas.winfo_width(), LARGEUR_CARTE + ESPACE)
+        colonnes = max(1, largeur // (LARGEUR_CARTE + ESPACE))
+        if colonnes == self.nb_colonnes:
+            return
+        self.nb_colonnes = colonnes
+        for i, (carte, _) in enumerate(self.cartes):
+            # de droite à gauche : la première carte est en haut à droite
+            carte.grid(row=i // colonnes, column=colonnes - 1 - (i % colonnes), padx=(ESPACE, 0), pady=(0, ESPACE))
+
+    # --- Pastilles de quantité ---
+    def maj_quantites(self, quantites):
+        """quantites : {id produit: quantité dans le panier}."""
+        self.quantites = dict(quantites)
+        for pid in self.pastilles:
+            self._maj_pastille(pid)
+
+    def _maj_pastille(self, pid):
+        pastille = self.pastilles.get(pid)
+        if not pastille:
+            return
+        qte = self.quantites.get(pid, 0)
+        if qte:
+            pastille.config(text=nombre_simple(qte))
+            pastille.grid(row=1, column=0, sticky="sw", padx=12, pady=(0, 10))
+        else:
+            pastille.grid_remove()

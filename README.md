@@ -45,6 +45,7 @@ de journée, dans `data/sauvegardes/` (30 copies gardées). Copiez ce dossier r�
 | `main.py` | point d'entrée, session de l'utilisateur |
 | `config.py` | chemin de la base |
 | `theme.py` | couleurs et polices de toute l'application |
+| `assets/fonts/` | police Cairo (licence libre OFL), chargée au démarrage : rien à installer |
 | `translations.py` | tous les textes affichés |
 | `database/` | création de la base (`init_db.py`) et accès (`db_manager.py`, transactions) |
 | `services/` | **logique et calculs** : ventes, stock, crédits, dépenses, clôture, comptes, sauvegardes |

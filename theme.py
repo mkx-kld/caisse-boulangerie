@@ -5,6 +5,10 @@
 # --- Fonds ---
 FOND = "#f0f2f5"          # fond des pages et des fenêtres
 BLANC = "#ffffff"         # cartes, formulaires, tableaux
+BORDURE = "#dfe6e9"       # contours des cartes et des boutons clairs
+VERT_PALE = "#e8f8f5"     # fond "monnaie à rendre"
+ROUGE_PALE = "#fdedec"    # fond "il manque de l'argent"
+GRIS_CLAIR = "#bdc3c7"    # texte secondaire sur fond foncé
 
 # --- Boutons d'action ---
 VERT = "#27ae60"          # ajouter, confirmer, valider

@@ -37,7 +37,7 @@ class CreditManagementFrame(tk.Frame):
         self.load_daily_history(date.today().strftime("%Y-%m-%d"))
 
     def create_daily_history_panel(self):
-        left_frame = tk.LabelFrame(self, text=get_text("daily_history_title"), font=("Cairo", 16), bg="white", bd=2, relief="groove", padx=10, pady=10)
+        left_frame = tk.LabelFrame(self, text=get_text("daily_credit_history_title"), font=("Cairo", 16), bg="white", bd=2, relief="groove", padx=10, pady=10)
         left_frame.grid(row=1, column=0, sticky="nsew", padx=(10,5), pady=10)
         left_frame.rowconfigure(1, weight=1); left_frame.columnconfigure(0, weight=1)
         

@@ -4,6 +4,7 @@
 import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime
+import time
 
 from translations import get_text
 from services.closure_service import calculer_cloture, enregistrer_cloture, enregistrer_invendus
@@ -15,7 +16,6 @@ from .components.stock_alert import avertir_stock
 # Panneaux de la page de vente directe
 from .sales_page.product_panel import ProductPanel
 from .sales_page.cart_panel import CartPanel
-from .sales_page.calculator_panel import CalculatorPanel
 from services.sales_service import SalesService
 
 # Nouveaux panneaux pour les autres fonctions du vendeur
@@ -46,29 +46,35 @@ class VendeurFrame(tk.Frame):
         self.show_sales_page()
 
     def _create_top_bar(self):
-        """Crée la barre du haut avec le nom du vendeur, les boutons de navigation et le bouton de clôture."""
-        top_bar = tk.Frame(self, bg=theme.BARRE, height=60)
-        top_bar.grid(row=0, column=0, columnspan=3, sticky="ew")
-        top_bar.pack_propagate(False)
+        """Barre du haut : vendeur et date à droite, pages au milieu, fermeture de la caisse à gauche."""
+        barre = tk.Frame(self, bg=theme.FONCE, height=64)
+        barre.grid(row=0, column=0, sticky="ew")
+        barre.pack_propagate(False)
 
-        # Frame pour les boutons de navigation à droite
-        nav_frame = tk.Frame(top_bar, bg=theme.BARRE)
-        nav_frame.pack(side="right", padx=10)
-
-        nav_btn_config = {'font': ("Cairo", 14, "bold"), 'fg': 'white', 'relief': 'flat', 'activebackground': '#4e657e'}
-        tk.Button(nav_frame, text=get_text("sales_page_button"), bg=theme.VERT, command=self.show_sales_page, **nav_btn_config).pack(side="right", padx=5)
-        tk.Button(nav_frame, text=get_text("credit_page_button"), bg=theme.BLEU, command=self.show_credit_page, **nav_btn_config).pack(side="right", padx=5)
-        tk.Button(nav_frame, text=get_text("expenses_page_button"), bg=theme.ORANGE, command=self.show_expenses_page, **nav_btn_config).pack(side="right", padx=5)
-        
-        self.label_vendeur_actif = tk.Label(top_bar, text="", font=("Cairo", 18, "bold"), bg=theme.BARRE, fg="white")
+        self.label_vendeur_actif = tk.Label(barre, text="", font=(theme.POLICE, 14, "bold"), bg=theme.FONCE, fg=theme.BLANC)
         self.label_vendeur_actif.pack(side="right", padx=20)
 
-        # Bouton de clôture à gauche
-        btn_cloture = tk.Button(top_bar, text=get_text("close_cash_register_button"), font=("Cairo", 14, "bold"),
-                                bg=theme.ORANGE_FONCE, fg="white", relief="flat",
-                                activebackground="#d35400", command=self.cloturer_session)
-        btn_cloture.pack(side="left", padx=20)
-    
+        tk.Button(barre, text=get_text("nav_close_register"), font=theme.BOUTON, bg=theme.ORANGE_FONCE, fg=theme.BLANC,
+                  activebackground="#d35400", activeforeground=theme.BLANC, relief="flat", bd=0, padx=18, cursor="hand2",
+                  command=self.cloturer_session).pack(side="left", padx=16, pady=10, fill="y")
+
+        nav = tk.Frame(barre, bg=theme.FONCE)
+        nav.pack(side="right", padx=10, pady=10, fill="y")
+        self.boutons_nav = {}
+        for cle, texte, action in (("sales", "nav_sales", self.show_sales_page), ("credit", "nav_credits", self.show_credit_page),
+                                   ("expenses", "nav_expenses", self.show_expenses_page), ("history", "nav_history", self.show_history)):
+            btn = tk.Button(nav, text=get_text(texte), font=theme.BOUTON, fg=theme.BLANC, activeforeground=theme.BLANC,
+                            relief="flat", bd=0, padx=18, cursor="hand2", command=action)
+            btn.pack(side="right", padx=4, fill="y")
+            self.boutons_nav[cle] = btn
+        self._marquer_nav("sales")
+
+    def _marquer_nav(self, actif):
+        """Le bouton de la page affichée est bleu, les autres gris foncé."""
+        for cle, btn in self.boutons_nav.items():
+            couleur = theme.BLEU if cle == actif else theme.BARRE
+            btn.config(bg=couleur, activebackground=couleur)
+
     def _create_main_container(self):
         """Crée le conteneur qui affichera les différentes pages (vente, crédit, etc.)."""
         self.main_container = tk.Frame(self, bg=theme.FOND)
@@ -83,22 +89,15 @@ class VendeurFrame(tk.Frame):
         sales_page_frame = tk.Frame(self.main_container, bg=theme.FOND)
         self.pages["sales"] = sales_page_frame
         sales_page_frame.grid(row=0, column=0, sticky="nsew")
-        # Configuration de la grille pour la page de vente
         sales_page_frame.columnconfigure(0, weight=1)
-        sales_page_frame.columnconfigure(1, weight=0)
-        sales_page_frame.columnconfigure(2, weight=0)
         sales_page_frame.rowconfigure(0, weight=1)
-        # Création des panneaux de la page de vente
-        product_panel = ProductPanel(sales_page_frame, on_product_select_callback=self.handle_product_selection)
-        product_panel.grid(row=0, column=0, sticky="nsew", padx=(10, 5), pady=10)
-        
-        self.cart_panel = CartPanel(sales_page_frame, controller=self, on_cart_update_callback=self.handle_cart_update)
-        # --- MODIFICATION: "ns" -> "nsew" ---
-        self.cart_panel.grid(row=0, column=1, sticky="nsew", pady=10, padx=0)
-        
-        self.calculator_panel = CalculatorPanel(sales_page_frame, on_add_item_callback=self.handle_add_item, on_confirm_sale_callback=self.handle_confirm_sale, on_cancel_cart_callback=self.handle_cancel_cart)
-        # --- MODIFICATION: "ns" -> "nsew" ---
-        self.calculator_panel.grid(row=0, column=2, sticky="nsew", pady=10, padx=(5, 10))
+        # Produits à droite, panier à gauche (lecture de droite à gauche)
+        self.product_panel = ProductPanel(sales_page_frame, on_product_click=self.handle_product_click)
+        self.product_panel.grid(row=0, column=1, sticky="nsew", padx=16, pady=16)
+        self.cart_panel = CartPanel(sales_page_frame, controller=self, on_cart_change=self.handle_cart_change)
+        self.cart_panel.grid(row=0, column=0, sticky="nsw", padx=(16, 0), pady=16)
+        sales_page_frame.columnconfigure(0, weight=0)
+        sales_page_frame.columnconfigure(1, weight=1)
 
         # Page 2: Gestion des crédits
         credit_page_frame = CreditManagementFrame(self.main_container, controller=self)
@@ -120,49 +119,58 @@ class VendeurFrame(tk.Frame):
 
     def show_sales_page(self):
         self.show_page("sales")
+        self._marquer_nav("sales")
+        self.cart_panel.montrer_panier()
+
+    def show_history(self):
+        """Historique des ventes du jour, affiché à la place du panier."""
+        self.show_page("sales")
+        self._marquer_nav("history")
+        self.cart_panel.montrer_historique()
 
     def show_credit_page(self):
         self.show_page("credit")
+        self._marquer_nav("credit")
         self.pages["credit"].load_clients()
 
     def show_expenses_page(self):
         self.show_page("expenses")
+        self._marquer_nav("expenses")
         if hasattr(self.pages["expenses"], 'charger_donnees'):
              self.pages["expenses"].charger_donnees()
 
-    def handle_product_selection(self, produit):
-        self.calculator_panel.set_selected_product(produit)
+    def handle_product_click(self, produit):
+        """Un clic sur une carte produit = 1 de plus dans le panier."""
+        self._marquer_nav("sales")
+        self.cart_panel.add_item_to_cart({'id': produit.get('id'), 'nom': produit['nom'], 'qte': 1, 'prix': produit['prix']})
 
-    def handle_add_item(self, produit, quantite):
-        item = {'id': produit.get('id'), 'nom': produit['nom'], 'qte': quantite, 'prix': produit['prix']}
-        self.cart_panel.add_item_to_cart(item)
-
-    def handle_cart_update(self, total_amount):
-        self.calculator_panel.update_total(total_amount)
+    def handle_cart_change(self, quantites):
+        self.product_panel.maj_quantites(quantites)
 
     def handle_confirm_sale(self):
+        """Enregistre la vente du panier. Renvoie True si elle est enregistrée."""
         panier = self.cart_panel.get_cart_items()
         if not panier:
             messagebox.showinfo(get_text("info"), get_text("cart_empty_info"), parent=self)
-            return
+            return False
 
         id_vendeur = self.main_controller.user_id
         if id_vendeur is None:
             messagebox.showerror(get_text("error"), get_text("no_user_connected_error"), parent=self)
-            return
+            return False
 
         # On regarde le stock AVANT la vente ; la vente est faite quand même (stock négatif autorisé)
         alertes = verifier_stock(panier)
 
         vente_id = self.sales_service.record_sale(panier, id_vendeur)
-        if vente_id:
-            self.cart_panel.clear_cart()
-            if alertes:
-                avertir_stock(self, alertes)
-            else:
-                messagebox.showinfo(get_text("success"), get_text("sale_success_message"), parent=self)
-        else:
+        if not vente_id:
             messagebox.showerror(get_text("error"), get_text("sale_record_error"), parent=self)
+            return False
+        self.cart_panel.clear_cart()
+        if alertes:
+            avertir_stock(self, alertes)
+        # Pas de fenêtre « vente réussie » : le bouton devient vert « تم ✓ », le vendeur enchaîne
+        return True
 
     def handle_cancel_cart(self):
         panier = self.cart_panel.get_cart_items()
@@ -170,11 +178,16 @@ class VendeurFrame(tk.Frame):
             self.cart_panel.clear_cart()
     
     def on_show(self, event=None):
-        nom_vendeur = self.main_controller.nom_utilisateur
-        if nom_vendeur:
-            self.label_vendeur_actif.config(text=get_text("user_label").format(username=nom_vendeur))
-        else:
-            self.label_vendeur_actif.config(text=get_text("user_not_defined"))
+        self.product_panel.load_data()   # produits ajoutés ou modifiés par l'admin
+        self._maj_entete()
+
+    def _maj_entete(self):
+        """Nom du vendeur, date et heure (mis à jour chaque minute)."""
+        nom_vendeur = self.main_controller.nom_utilisateur or get_text("user_not_defined")
+        self.label_vendeur_actif.config(text=get_text("seller_line").format(name=nom_vendeur, date=time.strftime("%Y-%m-%d  %H:%M")))
+        if getattr(self, "_minuteur", None):
+            self.after_cancel(self._minuteur)
+        self._minuteur = self.after(30000, self._maj_entete)
             
     def cloturer_session(self):
         choix = DemandeClotureWindow(self).show()

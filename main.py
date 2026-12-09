@@ -14,6 +14,9 @@ from ui.login_frame import LoginFrame
 from ui.admin_frame import AdminFrame
 from ui.vendeur_frame import VendeurFrame
 from ui.dialogs.notifications_dialog import NotificationsWindow
+from ui.components.polices import charger_polices
+
+charger_polices()  # police Cairo livrée avec le programme
 
 class MainApp(tk.Tk):
     """
