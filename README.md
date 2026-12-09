@@ -1,11 +1,60 @@
 # Caisse Boulangerie
 
-Application de gestion de caisse pour une boulangerie.
-
-## Prérequis
-
-- Python 3.11+
-- Modules : `sqlite3`, `tkinter`, etc.
+Application de caisse pour une boulangerie (Python + Tkinter + SQLite), interface en arabe.
+Deux rôles : **admin** et **vendeur**.
 
 ## Installation
 
+- Python 3.11 ou plus récent (avec Tkinter, inclus par défaut sous Windows)
+- Dépendances :
+
+```
+pip install -r requirements.txt
+```
+
+## Lancement
+
+```
+python main.py
+```
+
+Au premier lancement, la base `data/caisse.db` est créée avec les comptes `admin` / `admin`,
+`ali` / `1234` et `fatima` / `1234`. **Ces mots de passe doivent être changés à la première connexion**
+(6 caractères minimum). Touche `Échap` : quitter le plein écran.
+
+## Fonctions principales
+
+- **Vente** au comptoir (produits par catégorie, panier, calculatrice), historique du jour
+- **Crédits** clients (pro et particuliers) : ventes à crédit, paiements, prix spéciaux
+- **Dépenses** : achats (comptant ou à crédit fournisseur), paiements fournisseurs, salaires, divers
+- **Stock** : entrées, recettes (un produit utilise des ingrédients), transformations,
+  avertissement si le stock devient négatif (la vente n'est jamais bloquée)
+- **Clôture de caisse** : fin de service ou de journée, invendus, comptage de l'argent et **écart**
+- **Admin** : produits, stock, partenaires, employés, activité, **historique des clôtures**,
+  **paramètres** (fond de caisse, utilisateurs, sauvegardes)
+
+## Sauvegardes
+
+Une copie de la base est faite automatiquement au démarrage (une fois par jour) et à chaque clôture
+de journée, dans `data/sauvegardes/` (30 copies gardées). Copiez ce dossier régulièrement sur une clé USB.
+
+## Organisation du code
+
+| Dossier / fichier | Rôle |
+|---|---|
+| `main.py` | point d'entrée, session de l'utilisateur |
+| `config.py` | chemin de la base |
+| `theme.py` | couleurs et polices de toute l'application |
+| `translations.py` | tous les textes affichés |
+| `database/` | création de la base (`init_db.py`) et accès (`db_manager.py`, transactions) |
+| `services/` | **logique et calculs** : ventes, stock, crédits, dépenses, clôture, comptes, sauvegardes |
+| `ui/` | écrans : `admin_panels/`, `vendeur_panels/`, `sales_page/`, fenêtres dans `dialogs/` |
+| `tests/` | tests automatiques des calculs et de la sécurité |
+
+## Tests
+
+```
+python -m unittest -v
+```
+
+Les tests utilisent une base temporaire : la vraie base n'est jamais modifiée.

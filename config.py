@@ -9,5 +9,4 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Chemin vers la base de données
 DB_PATH = os.path.join(BASE_DIR, "data", "caisse.db")
 
-# Constantes financières
-FONDS_DE_CAISSE = 5000
+# Le fond de caisse n'est plus ici : il est réglé par l'admin (Paramètres) et stocké dans la base.

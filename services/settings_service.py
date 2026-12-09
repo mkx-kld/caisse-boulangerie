@@ -3,6 +3,7 @@
 
 import math
 
+from translations import get_text
 from database.db_manager import execute_query
 
 FONDS_PAR_DEFAUT = 5000
@@ -22,13 +23,13 @@ def set_fonds_de_caisse(montant):
     try:
         montant = round(float(montant), 2)
     except (TypeError, ValueError):
-        return False, "Montant invalide."
+        return False, get_text("invalid_amount_warning")
     if not math.isfinite(montant):      # refuse "nan" et "inf", que float() accepte
-        return False, "Montant invalide."
+        return False, get_text("invalid_amount_warning")
     if montant < 0:
-        return False, "Le fond de caisse ne peut pas être négatif."
+        return False, get_text("cash_float_negative")
     ok = execute_query(
         "INSERT OR REPLACE INTO parametres (cle, valeur) VALUES ('fonds_de_caisse', ?)",
         (str(montant),)
     )
-    return (True, "OK") if ok else (False, "Erreur lors de l'enregistrement.")
+    return (True, "OK") if ok else (False, get_text("save_error"))

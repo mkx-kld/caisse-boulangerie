@@ -9,6 +9,7 @@ import sqlite3
 import traceback
 from datetime import datetime
 
+from translations import get_text
 from database.db_manager import execute_query, transaction
 from services.stock_service import retirer_stock
 
@@ -24,26 +25,26 @@ class PartnerService:
     @staticmethod
     def create_private_client(nom, telephone):
         if execute_query("SELECT id FROM partenaires WHERE nom = ?", (nom,), fetch='one'):
-            return None, "Ce nom de client existe déjà."
+            return None, get_text("client_name_exists")
         query = "INSERT INTO partenaires (nom, telephone, type_partenaire, mode_paiement, solde_credit) VALUES (?, ?, 'client_particulier', 'crédit', 0)"
         client_id = execute_query(query, (nom, telephone))
-        return (client_id, "Client créé avec succès.") if client_id else (None, "Erreur lors de la création du client.")
+        return (client_id, get_text("client_created")) if client_id else (None, get_text("create_error"))
 
     @staticmethod
     def update_private_client(client_id, nom, telephone):
         if execute_query("SELECT id FROM partenaires WHERE nom = ? AND id != ?", (nom, client_id), fetch='one'):
-            return False, "Un autre client avec ce nom existe déjà."
+            return False, get_text("client_name_exists")
         execute_query("UPDATE partenaires SET nom = ?, telephone = ? WHERE id = ?", (nom, telephone, client_id))
-        return True, "Client mis à jour avec succès."
+        return True, get_text("client_updated")
 
     @staticmethod
     def delete_private_client(client_id):
         """Supprime un client particulier, uniquement si son solde est à zéro."""
         solde = execute_query("SELECT solde_credit FROM partenaires WHERE id = ?", (client_id,), fetch='one')
         if solde and round(solde[0] or 0, 2) != 0:
-            return False, "Impossible de supprimer un client avec un solde non nul."
+            return False, get_text("client_has_balance")
         execute_query("DELETE FROM partenaires WHERE id = ?", (client_id,))
-        return True, "Client supprimé avec succès."
+        return True, get_text("client_deleted")
 
     @staticmethod
     def add_credit_sale(partner_id, cart, user_id):
@@ -52,7 +53,7 @@ class PartnerService:
         lignes de livraison + stock (recettes comprises) + dette du client.
         """
         if not all([partner_id, cart, user_id]):
-            return False, "Données manquantes pour enregistrer la vente."
+            return False, get_text("missing_sale_data")
 
         montant_total = round(sum(item['qte'] * item['prix'] for item in cart), 2)
         date_operation = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -67,10 +68,10 @@ class PartnerService:
                     )
                     retirer_stock(cur, item['id'], item['qte'])
                 cur.execute("UPDATE partenaires SET solde_credit = solde_credit + ? WHERE id = ?", (montant_total, partner_id))
-            return True, "Vente à crédit enregistrée avec succès."
+            return True, get_text("credit_sale_saved")
         except sqlite3.Error:
             traceback.print_exc()
-            return False, "Une erreur est survenue lors de l'enregistrement."
+            return False, get_text("save_error")
 
     @staticmethod
     def get_credit_sales_for_day(date_str):
@@ -95,16 +96,16 @@ class PartnerService:
         """
         partenaire = execute_query("SELECT nom, type_partenaire, solde_credit FROM partenaires WHERE id=?", (partenaire_id,), fetch='one')
         if not partenaire:
-            return False, "Partenaire non trouvé."
+            return False, get_text("partner_not_found")
 
         nom_partenaire, type_partenaire, solde = partenaire
         solde = solde or 0
         try:
             montant_paiement = round(abs(float(montant)), 2)
         except (ValueError, TypeError):
-            return False, "Montant invalide."
+            return False, get_text("invalid_amount_warning")
         if montant_paiement == 0:
-            return False, "Montant invalide."
+            return False, get_text("invalid_amount_warning")
 
         if type_partenaire in TYPES_CLIENT:
             dette = round(solde, 2)              # ce que le client nous doit
@@ -116,7 +117,7 @@ class PartnerService:
             montant_trans, type_trans = -montant_paiement, "Paiement Fournisseur"
 
         if montant_paiement > dette:
-            return False, f"Le montant ({montant_paiement:g}) dépasse la dette ({max(dette, 0):g})."
+            return False, get_text("payment_exceeds_debt").format(amount=f"{montant_paiement:g}", debt=f"{max(dette, 0):g}")
 
         try:
             with transaction() as cur:
@@ -125,7 +126,7 @@ class PartnerService:
                     "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id, partenaire_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?, ?)",
                     (f"{type_trans}: {nom_partenaire}", montant_trans, type_trans, vendeur_id, partenaire_id)
                 )
-            return True, "Paiement enregistré avec succès."
+            return True, get_text("payment_saved")
         except sqlite3.Error:
             traceback.print_exc()
-            return False, "Une erreur est survenue lors de l'enregistrement."
+            return False, get_text("save_error")

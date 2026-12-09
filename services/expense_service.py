@@ -4,14 +4,10 @@
 import sqlite3
 import traceback
 
+from translations import get_text
 from database.db_manager import execute_query, transaction
 
 class ExpenseService:
-
-    @staticmethod
-    def get_consumable_products():
-        """Récupère les produits de type 'consommation' (matières premières)."""
-        return execute_query("SELECT id, nom, prix_achat, stock FROM produits WHERE type='consommation' ORDER BY nom", fetch='all') or []
 
     @staticmethod
     def get_purchasable_products():
@@ -60,9 +56,9 @@ class ExpenseService:
         if paye_comptant is None:
             paye_comptant = fournisseur_id is None
         if not paye_comptant and not fournisseur_id:
-            return False, "Un achat à crédit nécessite un fournisseur."
+            return False, get_text("purchase_need_supplier")
         if quantite <= 0 or prix_unitaire < 0:
-            return False, "Quantité ou prix invalide."
+            return False, get_text("invalid_qty_or_price")
 
         cout_total = round(quantite * prix_unitaire, 2)
         try:
@@ -93,24 +89,24 @@ class ExpenseService:
                     )
                 else:
                     cur.execute("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (cout_total, fournisseur_id))
-            return True, "Achat enregistré avec succès."
+            return True, get_text("purchase_saved")
         except sqlite3.Error:
             traceback.print_exc()
-            return False, "Une erreur est survenue lors de l'enregistrement."
+            return False, get_text("save_error")
 
     @staticmethod
     def record_salary_payment(employee_id, montant, user_id):
         """Enregistre le paiement d'un salaire."""
         employe = execute_query("SELECT nom FROM employes WHERE id=?", (employee_id,), fetch='one')
         if not employe:
-            return False, "Employé non trouvé."
+            return False, get_text("employee_not_found")
             
         description = f"Paiement Salaire: {employe[0]}"
         montant_negatif = -abs(float(montant))
         
         query = "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?)"
         execute_query(query, (description, montant_negatif, 'Salaire', user_id))
-        return True, "Salaire enregistré."
+        return True, get_text("salary_saved")
 
     @staticmethod
     def record_manual_expense(description, montant, user_id):
@@ -118,4 +114,4 @@ class ExpenseService:
         montant_negatif = -abs(float(montant))
         query = "INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?)"
         execute_query(query, (description, montant_negatif, 'Dépense Manuelle', user_id))
-        return True, "Dépense enregistrée."
+        return True, get_text("expense_saved")

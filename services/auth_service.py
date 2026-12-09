@@ -9,6 +9,7 @@ import hmac
 import secrets
 import time
 
+from translations import get_text
 from database.db_manager import execute_query
 
 PREFIXE = "pbkdf2_sha256"
@@ -93,13 +94,13 @@ def connecter(username, mot_de_passe):
 def valider_nouveau_mot_de_passe(username, nouveau, ancien=None):
     """Renvoie un message d'erreur, ou None si le mot de passe est acceptable."""
     if len(nouveau) < LONGUEUR_MIN:
-        return f"Le mot de passe doit contenir au moins {LONGUEUR_MIN} caractères."
+        return get_text("pwd_too_short").format(n=LONGUEUR_MIN)
     if nouveau.lower() == username.lower():
-        return "Le mot de passe ne doit pas être identique au nom d'utilisateur."
+        return get_text("pwd_same_as_username")
     if ancien is not None and nouveau == ancien:
-        return "Le nouveau mot de passe doit être différent de l'ancien."
+        return get_text("pwd_same_as_old")
     if _trop_simple(nouveau):
-        return "Ce mot de passe est trop simple."
+        return get_text("pwd_too_simple")
     return None
 
 
@@ -116,16 +117,16 @@ def changer_mot_de_passe(user_id, ancien, nouveau):
     """L'utilisateur change son propre mot de passe (il doit connaître l'ancien)."""
     row = execute_query("SELECT username, password FROM users WHERE id = ?", (user_id,), fetch='one')
     if not row:
-        return False, "Utilisateur introuvable."
+        return False, get_text("user_not_found")
     username, stocke = row
     if not verifier_mot_de_passe(ancien, stocke):
-        return False, "L'ancien mot de passe est incorrect."
+        return False, get_text("old_pwd_wrong")
     erreur = valider_nouveau_mot_de_passe(username, nouveau, ancien)
     if erreur:
         return False, erreur
     if execute_query("UPDATE users SET password = ?, doit_changer_mdp = 0 WHERE id = ?", (hacher(nouveau), user_id)) is None:
-        return False, "Erreur lors de l'enregistrement."
-    return True, "Mot de passe changé."
+        return False, get_text("save_error")
+    return True, get_text("password_changed")
 
 
 # --- Gestion des utilisateurs (admin) ---
@@ -137,48 +138,48 @@ def creer_utilisateur(username, mot_de_passe, role):
     """Crée un utilisateur. Il devra changer son mot de passe à la première connexion."""
     username = (username or "").strip()
     if not username:
-        return False, "Le nom d'utilisateur est obligatoire."
+        return False, get_text("username_required")
     if role not in ROLES:
-        return False, "Rôle invalide."
+        return False, get_text("invalid_role")
     erreur = valider_nouveau_mot_de_passe(username, mot_de_passe)
     if erreur:
         return False, erreur
     if execute_query("SELECT id FROM users WHERE username = ?", (username,), fetch='one'):
-        return False, "Ce nom d'utilisateur existe déjà."
+        return False, get_text("username_exists")
     ok = execute_query(
         "INSERT INTO users (username, password, role, doit_changer_mdp) VALUES (?, ?, ?, 1)",
         (username, hacher(mot_de_passe), role)
     )
-    return (True, "Utilisateur créé.") if ok else (False, "Erreur lors de la création.")
+    return (True, get_text("user_created")) if ok else (False, get_text("create_error"))
 
 
 def reinitialiser_mot_de_passe(user_id, nouveau):
     """L'admin donne un mot de passe provisoire ; l'utilisateur devra le changer à sa connexion."""
     row = execute_query("SELECT username FROM users WHERE id = ?", (user_id,), fetch='one')
     if not row:
-        return False, "Utilisateur introuvable."
+        return False, get_text("user_not_found")
     erreur = valider_nouveau_mot_de_passe(row[0], nouveau)
     if erreur:
         return False, erreur
     if execute_query("UPDATE users SET password = ?, doit_changer_mdp = 1 WHERE id = ?", (hacher(nouveau), user_id)) is None:
-        return False, "Erreur lors de l'enregistrement."
-    return True, "Mot de passe réinitialisé."
+        return False, get_text("save_error")
+    return True, get_text("password_reset_done")
 
 
 def supprimer_utilisateur(user_id, utilisateur_connecte_id):
     """Supprime un utilisateur (ses ventes sont gardées). Interdit : soi-même, ou le dernier admin."""
     if str(user_id) == str(utilisateur_connecte_id):
-        return False, "Vous ne pouvez pas supprimer votre propre compte."
+        return False, get_text("cannot_delete_self")
     row = execute_query("SELECT role FROM users WHERE id = ?", (user_id,), fetch='one')
     if not row:
-        return False, "Utilisateur introuvable."
+        return False, get_text("user_not_found")
     if row[0] == 'admin':
         nb_admins = execute_query("SELECT COUNT(*) FROM users WHERE role = 'admin'", fetch='one')[0]
         if nb_admins <= 1:
-            return False, "Impossible de supprimer le dernier administrateur."
+            return False, get_text("cannot_delete_last_admin")
     if execute_query("DELETE FROM users WHERE id = ?", (user_id,)) is None:
-        return False, "Erreur lors de la suppression."
-    return True, "Utilisateur supprimé."
+        return False, get_text("delete_error")
+    return True, get_text("user_deleted")
 
 
 # --- Migration des anciennes bases (mots de passe en clair) ---
