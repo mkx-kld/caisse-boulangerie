@@ -59,8 +59,13 @@ class AdminFrame(tk.Frame):
         # Afficher la page par défaut au lancement
         self.afficher_vendeur()
     
+    def on_show(self):
+        """Appelé par MainApp à l'affichage : met à jour le nom affiché dans la page de vente."""
+        self.frames["vendeur"].on_show()
+
     def afficher_vendeur(self):
         """Affiche le panneau de vente."""
+        self.frames["vendeur"].on_show()
         self.frames["vendeur"].tkraise()
 
     def afficher_produits(self):

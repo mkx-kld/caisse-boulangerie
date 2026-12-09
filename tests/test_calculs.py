@@ -1,0 +1,220 @@
+# Fichier: tests/test_calculs.py
+# Tests des calculs de la caisse (ventes, stock, recettes, crédits, clôture).
+# Lancer depuis la racine du projet :   python -m unittest -v
+#
+# Chaque test utilise une base de données TEMPORAIRE : la vraie base (data/caisse.db) n'est jamais touchée.
+
+import contextlib
+import io
+import os
+import sqlite3
+import tempfile
+import unittest
+from datetime import datetime
+
+import config
+from database.init_db import init_db
+from services.sales_service import SalesService
+from services.partner_service import PartnerService
+from services.expense_service import ExpenseService
+from services.closure_service import calculer_cloture, enregistrer_invendus
+from utils import format_currency
+
+AUJOURDHUI = datetime.now().strftime('%Y-%m-%d')
+ADMIN_ID = 1
+
+
+class BaseTest(unittest.TestCase):
+    def setUp(self):
+        self._dossier = tempfile.TemporaryDirectory()
+        self._ancien_chemin = config.DB_PATH
+        config.DB_PATH = os.path.join(self._dossier.name, "test.db")
+        with contextlib.redirect_stdout(io.StringIO()):
+            init_db()
+
+    def tearDown(self):
+        config.DB_PATH = self._ancien_chemin
+        self._dossier.cleanup()
+
+    # --- Petits outils ---
+    def sql(self, query, params=()):
+        conn = sqlite3.connect(config.DB_PATH)
+        try:
+            cur = conn.execute(query, params)
+            conn.commit()
+            return cur.fetchall(), cur.lastrowid
+        finally:
+            conn.close()
+
+    def produit(self, nom, prix=0, stock=0, type_='vente'):
+        _, pid = self.sql("INSERT INTO produits (nom, prix, stock, type) VALUES (?, ?, ?, ?)", (nom, prix, stock, type_))
+        return pid
+
+    def recette(self, produit_id, ingredient_id, qte):
+        self.sql("INSERT INTO produit_composition (produit_final_id, ingredient_id, quantite_ingredient) VALUES (?, ?, ?)", (produit_id, ingredient_id, qte))
+
+    def stock(self, produit_id):
+        return self.sql("SELECT stock FROM produits WHERE id = ?", (produit_id,))[0][0][0]
+
+    def partenaire(self, nom, type_, solde=0):
+        _, pid = self.sql("INSERT INTO partenaires (nom, type_partenaire, solde_credit) VALUES (?, ?, ?)", (nom, type_, solde))
+        return pid
+
+    def solde(self, partenaire_id):
+        return self.sql("SELECT solde_credit FROM partenaires WHERE id = ?", (partenaire_id,))[0][0][0]
+
+
+class TestAffichageMontants(unittest.TestCase):
+    def test_garde_les_centimes(self):
+        self.assertTrue(format_currency(12.5).startswith("12.50 "))
+
+    def test_montant_rond_avec_espaces(self):
+        self.assertTrue(format_currency(1250).startswith("1 250 "))
+
+    def test_valeur_invalide(self):
+        self.assertTrue(format_currency(None).startswith("0 "))
+
+
+class TestVentes(BaseTest):
+    def test_total_avec_centimes_non_coupe(self):
+        croissant = self.produit("Croissant", prix=12.5, stock=100)
+        vente_id = SalesService.record_sale([{'id': croissant, 'nom': "Croissant", 'prix': 12.5, 'qte': 3}], ADMIN_ID)
+        total = self.sql("SELECT total FROM ventes WHERE id = ?", (vente_id,))[0][0][0]
+        self.assertEqual(total, 37.5)
+        self.assertEqual(self.stock(croissant), 97)
+
+    def test_recette_retire_la_bonne_quantite_d_ingredient(self):
+        pate = self.produit("Pâte", stock=10, type_='consommation')
+        baguette = self.produit("Baguette", prix=15)
+        self.recette(baguette, pate, 0.25)
+
+        SalesService.record_sale([{'id': baguette, 'nom': "Baguette", 'prix': 15, 'qte': 10}], ADMIN_ID)
+
+        self.assertAlmostEqual(self.stock(pate), 7.5)   # 10 - 10 x 0.25
+        self.assertEqual(self.stock(baguette), 0)       # le produit fini n'est pas touché
+
+    def test_recette_a_plusieurs_ingredients(self):
+        farine = self.produit("Farine", stock=50, type_='consommation')
+        beurre = self.produit("Beurre", stock=20, type_='consommation')
+        croissant = self.produit("Croissant", prix=20)
+        self.recette(croissant, farine, 0.05)
+        self.recette(croissant, beurre, 0.02)
+
+        SalesService.record_sale([{'id': croissant, 'nom': "Croissant", 'prix': 20, 'qte': 100}], ADMIN_ID)
+
+        self.assertAlmostEqual(self.stock(farine), 45)
+        self.assertAlmostEqual(self.stock(beurre), 18)
+
+    def test_annulation_remet_le_stock_de_l_ingredient(self):
+        pate = self.produit("Pâte", stock=10, type_='consommation')
+        baguette = self.produit("Baguette", prix=15)
+        self.recette(baguette, pate, 0.25)
+        vente_id = SalesService.record_sale([{'id': baguette, 'nom': "Baguette", 'prix': 15, 'qte': 4}], ADMIN_ID)
+
+        self.assertTrue(SalesService.delete_sale_from_history(vente_id))
+
+        self.assertAlmostEqual(self.stock(pate), 10)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM details_vente")[0][0][0], 0)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM ventes")[0][0][0], 0)
+
+    def test_vente_rate_rien_n_est_enregistre(self):
+        pain = self.produit("Pain", prix=10, stock=50)
+        panier = [
+            {'id': pain, 'nom': "Pain", 'prix': 10, 'qte': 2},
+            {'nom': "Produit qui n'existe pas", 'prix': 5, 'qte': 1},
+        ]
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertIsNone(SalesService.record_sale(panier, ADMIN_ID))
+
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM ventes")[0][0][0], 0)
+        self.assertEqual(self.stock(pain), 50)   # le stock du pain n'a pas bougé
+
+
+class TestCredits(BaseTest):
+    def test_paiement_client_ne_plante_plus(self):
+        client = self.partenaire("Hôtel", 'client_pro', solde=500)
+        ok, _ = PartnerService().record_payment(client, 200, ADMIN_ID)   # appel comme dans l'écran
+        self.assertTrue(ok)
+        self.assertEqual(self.solde(client), 300)
+        montant = self.sql("SELECT montant FROM transactions WHERE partenaire_id = ?", (client,))[0][0][0]
+        self.assertEqual(montant, 200)   # l'argent ENTRE dans la caisse
+
+    def test_paiement_plus_grand_que_la_dette_refuse(self):
+        client = self.partenaire("Café", 'client_particulier', solde=100)
+        ok, _ = PartnerService.record_payment(client, 150, ADMIN_ID)
+        self.assertFalse(ok)
+        self.assertEqual(self.solde(client), 100)
+
+    def test_paiement_fournisseur(self):
+        fournisseur = self.partenaire("Minoterie", 'fournisseur', solde=-1000)
+        ok, _ = PartnerService.record_payment(fournisseur, 400, ADMIN_ID)
+        self.assertTrue(ok)
+        self.assertEqual(self.solde(fournisseur), -600)
+        montant = self.sql("SELECT montant FROM transactions WHERE partenaire_id = ?", (fournisseur,))[0][0][0]
+        self.assertEqual(montant, -400)  # l'argent SORT de la caisse
+
+    def test_vente_a_credit_utilise_la_recette(self):
+        pate = self.produit("Pâte", stock=10, type_='consommation')
+        baguette = self.produit("Baguette", prix=15)
+        self.recette(baguette, pate, 0.25)
+        client = self.partenaire("Restaurant", 'client_pro')
+
+        ok, _ = PartnerService.add_credit_sale(client, [{'id': baguette, 'qte': 20, 'prix': 14, 'total': 280}], ADMIN_ID)
+
+        self.assertTrue(ok)
+        self.assertEqual(self.solde(client), 280)
+        self.assertAlmostEqual(self.stock(pate), 5)
+
+
+class TestAchats(BaseTest):
+    def test_achat_a_credit_pas_compte_deux_fois(self):
+        farine = self.produit("Farine", type_='consommation')
+        fournisseur = self.partenaire("Minoterie", 'fournisseur')
+
+        ok, _ = ExpenseService.record_product_purchase(farine, 10, 50, fournisseur, ADMIN_ID)
+
+        self.assertTrue(ok)
+        self.assertEqual(self.solde(fournisseur), -500)           # dette envers le fournisseur
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM transactions")[0][0][0], 0)  # pas de sortie d'argent
+        self.assertEqual(self.stock(farine), 10)
+
+    def test_achat_comptant_sort_de_la_caisse(self):
+        sucre = self.produit("Sucre", type_='consommation')
+        ExpenseService.record_product_purchase(sucre, 2, 75, None, ADMIN_ID)
+        self.assertEqual(self.sql("SELECT SUM(montant) FROM transactions")[0][0][0], -150)
+
+
+class TestCloture(BaseTest):
+    def test_solde_de_caisse_juste(self):
+        pain = self.produit("Pain", prix=10, stock=200)
+        croissant = self.produit("Croissant", prix=20, stock=50)
+        self.sql("UPDATE produits SET prix_achat = 5, mode_gestion = 'quotidien' WHERE id = ?", (croissant,))
+        client = self.partenaire("Hôtel", 'client_pro', solde=500)
+        employe_id = self.sql("INSERT INTO employes (nom, poste, salaire) VALUES ('Ali', 'Vendeur', 300)")[1]
+
+        SalesService.record_sale([{'id': pain, 'nom': "Pain", 'prix': 10, 'qte': 100}], ADMIN_ID)  # +1000
+        PartnerService.record_payment(client, 300, ADMIN_ID)                                       # +300
+        ExpenseService.record_salary_payment(employe_id, 200, ADMIN_ID)                            # -200
+        enregistrer_invendus([{'id': croissant, 'nom': "Croissant", 'qte': 10, 'cout_perte': 50}], ADMIN_ID)  # perte, pas d'argent
+
+        c = calculer_cloture(AUJOURDHUI, fonds_de_caisse=5000)
+
+        self.assertEqual(c['total_ventes'], 1000)
+        self.assertEqual(c['encaissements'], 300)
+        self.assertEqual(c['total_depenses'], -200)
+        self.assertEqual(c['pertes'], -50)
+        self.assertEqual(c['solde_final'], 6100)   # 5000 + 1000 + 300 - 200  (la perte n'enlève pas d'argent)
+        self.assertEqual(self.stock(croissant), 0)
+
+    def test_cloture_de_service_par_vendeur(self):
+        pain = self.produit("Pain", prix=10, stock=200)
+        SalesService.record_sale([{'id': pain, 'nom': "Pain", 'prix': 10, 'qte': 10}], 2)   # ali   : 100
+        SalesService.record_sale([{'id': pain, 'nom': "Pain", 'prix': 10, 'qte': 30}], 3)   # fatima: 300
+
+        self.assertEqual(calculer_cloture(AUJOURDHUI, vendeur_id=2, fonds_de_caisse=0)['total_ventes'], 100)
+        self.assertEqual(calculer_cloture(AUJOURDHUI, vendeur_id=3, fonds_de_caisse=0)['total_ventes'], 300)
+        self.assertEqual(calculer_cloture(AUJOURDHUI, fonds_de_caisse=0)['total_ventes'], 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

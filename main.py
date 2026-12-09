@@ -71,8 +71,19 @@ class MainApp(tk.Tk):
         elif hasattr(frame, 'charger_employes'):
              frame.charger_employes()
 
+        # Met à jour l'affichage dépendant de l'utilisateur (ex: nom du vendeur en haut)
+        if hasattr(frame, 'on_show'):
+            frame.on_show()
+
         # Met le frame demandé au premier plan
         frame.tkraise()
+
+    def logout(self):
+        """Ferme la session : on oublie l'utilisateur connecté et on revient à l'écran de connexion."""
+        self.user_id = None
+        self.nom_utilisateur = None
+        self.role = None
+        self.show_frame("LoginFrame")
 
     def quitter_plein_ecran(self, event=None):
         """Permet de sortir du mode plein écran avec la touche 'Echap'."""

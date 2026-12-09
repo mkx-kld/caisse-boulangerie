@@ -224,12 +224,16 @@ class ProduitsPanel(tk.Frame):
         return data
 
     def _save_product(self, query, params):
-        produit_id = execute_query(query, params)
-        if not produit_id:
-            produit_id = self.selected_produit_id if "UPDATE" in query.upper() else None
+        resultat = execute_query(query, params)
+        # INSERT renvoie le nouvel id ; UPDATE renvoie seulement True.
+        # Avant, ce True était pris comme id (True = 1) : la recette partait sur le produit n°1.
+        if query.lstrip().upper().startswith("UPDATE"):
+            produit_id = self.selected_produit_id if resultat else None
+        else:
+            produit_id = resultat
         if not produit_id:
             messagebox.showerror(get_text("error"), "Impossible de sauvegarder le produit.", parent=self)
-            return
+            return False
         execute_query("DELETE FROM produit_composition WHERE produit_final_id = ?", (produit_id,))
         data = self._get_form_data()
         ing_name = data['ingredient_name']
@@ -242,13 +246,14 @@ class ProduitsPanel(tk.Frame):
                     execute_query("INSERT INTO produit_composition (produit_final_id, ingredient_id, quantite_ingredient) VALUES (?, ?, ?)", (produit_id, ing_id, qte_float))
                 except ValueError:
                     messagebox.showwarning(get_text("warning"), get_text("invalid_ingredient_quantity_warning"), parent=self)
+        return True
 
     def ajouter_produit(self):
         data = self._get_form_data()
         if not data['nom']: messagebox.showwarning(get_text("warning"), get_text("name_required_warning"), parent=self); return
         query = "INSERT INTO produits (nom, prix, prix_achat, categorie_id, origine, type, mode_gestion, photo_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path)
-        self._save_product(query, params)
+        if not self._save_product(query, params): return
         messagebox.showinfo(get_text("success"), get_text("product_added_success"), parent=self)
         self.charger_donnees_initiales()
 
@@ -258,7 +263,7 @@ class ProduitsPanel(tk.Frame):
         if not data['nom']: messagebox.showwarning(get_text("warning"), get_text("name_required_warning"), parent=self); return
         query = "UPDATE produits SET nom=?, prix=?, prix_achat=?, categorie_id=?, origine=?, type=?, mode_gestion=?, photo_path=? WHERE id=?"
         params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path, self.selected_produit_id)
-        self._save_product(query, params)
+        if not self._save_product(query, params): return
         messagebox.showinfo(get_text("success"), get_text("product_edited_success"), parent=self)
         self.charger_donnees_initiales()
 

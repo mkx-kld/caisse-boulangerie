@@ -5,9 +5,8 @@ import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime
 
-from database.db_manager import execute_query
 from translations import get_text
-from config import FONDS_DE_CAISSE
+from services.closure_service import calculer_cloture, enregistrer_invendus
 
 # --- NOUVELLE STRUCTURE D'IMPORTS ---
 # Panneaux de la page de vente directe
@@ -131,7 +130,7 @@ class VendeurFrame(tk.Frame):
         self.calculator_panel.set_selected_product(produit)
 
     def handle_add_item(self, produit, quantite):
-        item = {'nom': produit['nom'], 'qte': quantite, 'prix': produit['prix']}
+        item = {'id': produit.get('id'), 'nom': produit['nom'], 'qte': quantite, 'prix': produit['prix']}
         self.cart_panel.add_item_to_cart(item)
 
     def handle_cart_update(self, total_amount):
@@ -174,53 +173,40 @@ class VendeurFrame(tk.Frame):
         if choix == 'journee':
             invendus = InvendusWindow(self).show()
             if invendus is None: return
-            
-            id_admin = self.main_controller.user_id
-            for item in invendus:
-                description = get_text("unsold_loss_description").format(qte=item['qte'], nom=item['nom'])
-                execute_query("INSERT INTO transactions (description, montant, date, type_transaction, vendeur_id) VALUES (?, ?, datetime('now', 'localtime'), ?, ?)", (description, -item['cout_perte'], 'Perte Invendus', id_admin))
-                execute_query("UPDATE produits SET stock = 0 WHERE id = ?", (item['id'],))
-            
+
             if invendus:
-                messagebox.showinfo(get_text("success"), get_text("unsold_loss_success"), parent=self)
-            
+                if enregistrer_invendus(invendus, self.main_controller.user_id):
+                    messagebox.showinfo(get_text("success"), get_text("unsold_loss_success"), parent=self)
+                else:
+                    messagebox.showerror(get_text("error"), get_text("sale_record_error"), parent=self)
+                    return
+
         self.afficher_rapport_final(choix)
 
     def afficher_rapport_final(self, type_rapport):
         nom_vendeur_rapport = None
         id_vendeur = self.main_controller.user_id
         today = datetime.now().strftime('%Y-%m-%d')
-        
+
         if type_rapport == 'service':
-            if id_vendeur is None: 
+            if id_vendeur is None:
                 messagebox.showerror(get_text("error"), get_text("no_user_for_closure_error"), parent=self)
                 return
             titre_rapport = get_text("service_end_report_title")
             nom_vendeur_rapport = self.main_controller.nom_utilisateur
-            ventes_query = "SELECT SUM(total) FROM ventes WHERE vendeur_id = ? AND date(date_vente) = ?"
-            ventes_params = (id_vendeur, today)
-            depenses_query = "SELECT SUM(montant) FROM transactions WHERE vendeur_id = ? AND date(date) = ?"
-            depenses_params = (id_vendeur, today)
-        else: # 'journee'
+            chiffres = calculer_cloture(today, vendeur_id=id_vendeur)
+        else:  # 'journee'
             titre_rapport = get_text("final_daily_report_title")
-            ventes_query = "SELECT SUM(total) FROM ventes WHERE date(date_vente) = ?"
-            ventes_params = (today,)
-            depenses_query = "SELECT SUM(montant) FROM transactions WHERE date(date) = ?"
-            depenses_params = (today,)
-            
-        result_ventes = execute_query(ventes_query, ventes_params, fetch='one')
-        result_depenses = execute_query(depenses_query, depenses_params, fetch='one')
-        total_ventes = result_ventes[0] if result_ventes and result_ventes[0] is not None else 0
-        total_depenses = result_depenses[0] if result_depenses and result_depenses[0] is not None else 0
-        solde_final = FONDS_DE_CAISSE + total_ventes + total_depenses
-        
+            chiffres = calculer_cloture(today)
+
         report_data = {
-            "titre_rapport": titre_rapport, "nom_vendeur": nom_vendeur_rapport, "date": today, "heure": datetime.now().strftime('%H:%M:%S'),
-            "fonds_de_caisse": FONDS_DE_CAISSE, "total_ventes": total_ventes, "total_depenses": total_depenses, "solde_final": solde_final
+            "titre_rapport": titre_rapport, "nom_vendeur": nom_vendeur_rapport,
+            "date": today, "heure": datetime.now().strftime('%H:%M:%S'),
+            **chiffres,
         }
-        
-        RapportClotureWindow(self, report_data)
-        
+
+        RapportClotureWindow(self, report_data).show()
+
         if type_rapport == 'service':
             self.cart_panel.clear_cart()
-            self.main_controller.show_frame("LoginFrame")
+            self.main_controller.logout()

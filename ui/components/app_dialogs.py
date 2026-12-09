@@ -13,7 +13,9 @@ from translations import get_text
 from .base_toplevel import DynamicToplevel
 from .input_popups import CalculatorPopup, KeyboardPopup, CalendarPopup
 from config import FONDS_DE_CAISSE
-from database.db_manager import execute_query, get_prix_pour_partenaire
+import sqlite3
+from database.db_manager import execute_query, get_prix_pour_partenaire, transaction
+from services.partner_service import PartnerService
 
 from utils import format_currency
 
@@ -669,12 +671,13 @@ class VenteCreditWindow(DynamicToplevel):
         produit_id = self.produits_map[nom_produit]['id']
         partenaire_id = self.partenaire['id']
         self.prix_entry.delete(0, tk.END)
+        # :g garde les centimes (12.5) sans afficher de zéros inutiles (12 au lieu de 12.0)
         if self.partenaire['type'] == 'client_pro':
             prix_applicable = get_prix_pour_partenaire(produit_id, partenaire_id)
-            self.prix_entry.insert(0, str(int(prix_applicable or 0)))
+            self.prix_entry.insert(0, f"{(prix_applicable or 0):g}")
         else:
             prix_achat_defaut = self.produits_map[nom_produit].get('prix', 0)
-            self.prix_entry.insert(0, str(int(prix_achat_defaut)))
+            self.prix_entry.insert(0, f"{(prix_achat_defaut or 0):g}")
 
     def ajouter_au_panier(self):
         nom = self.combo_produits.get(); qte_str = self.qte_entry.get(); prix_str = self.prix_entry.get()
@@ -691,29 +694,32 @@ class VenteCreditWindow(DynamicToplevel):
 
     def valider_operation(self):
         if not self.panier: messagebox.showwarning(get_text("warning"), "القائمة فارغة.", parent=self); return
-        montant_total = sum(item['total'] for item in self.panier)
+        montant_total = round(sum(item['total'] for item in self.panier), 2)
         date_operation = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        user_id = self.parent.main_controller.user_id
 
         if self.partenaire['type'] == 'client_pro':
             confirm_msg = get_text("confirm_delivery_message").format(amount=montant_total)
             if not messagebox.askyesno(get_text("confirm"), confirm_msg, parent=self): return
-            for item in self.panier:
-                execute_query("INSERT INTO livraisons_clients (partenaire_id, produit_id, quantite, prix_vente_unitaire, montant_total, date_livraison) VALUES (?, ?, ?, ?, ?, ?)", (self.partenaire['id'], item['id'], item['qte'], item['prix'], item['total'], date_operation))
-                execute_query("UPDATE produits SET stock = stock - ? WHERE id = ?", (item['qte'], item['id']))
-            execute_query("UPDATE partenaires SET solde_credit = solde_credit + ? WHERE id = ?", (montant_total, self.partenaire['id']))
+            # Même logique que côté vendeur : recettes comprises, tout ou rien
+            success, message = PartnerService.add_credit_sale(self.partenaire['id'], self.panier, user_id)
+            if not success:
+                messagebox.showerror(get_text("error"), message, parent=self); return
             messagebox.showinfo(get_text("success"), get_text("delivery_success_message"), parent=self)
-        else: # Achat
+        else: # Achat à crédit chez un fournisseur : stock + dette, pas de sortie d'argent maintenant
             confirm_msg = f"هل أنت متأكد من تسجيل شراء بمبلغ {montant_total:.2f} د.ج؟\nسيتم إضافة هذا المبلغ إلى دين المورد."
             if not messagebox.askyesno("تأكيد الشراء", confirm_msg, parent=self): return
-            user_id = self.parent.main_controller.user_id
-            for item in self.panier:
-                # CORRECTION : La logique d'enregistrement est maintenant complète et correcte
-                execute_query(
-                    "INSERT INTO stock_entries (produit_id, quantite_ajoutee, prix_achat_unitaire, cout_total, date_ajout, user_id, partenaire_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (item['id'], item['qte'], item['prix'], item['total'], date_operation, user_id, self.partenaire['id'])
-                )
-                execute_query("UPDATE produits SET stock = stock + ? WHERE id = ?", (item['qte'], item['id']))
-            execute_query("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (montant_total, self.partenaire['id']))
+            try:
+                with transaction() as cur:
+                    for item in self.panier:
+                        cur.execute(
+                            "INSERT INTO stock_entries (produit_id, quantite_ajoutee, prix_achat_unitaire, cout_total, date_ajout, user_id, partenaire_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            (item['id'], item['qte'], item['prix'], round(item['total'], 2), date_operation, user_id, self.partenaire['id'])
+                        )
+                        cur.execute("UPDATE produits SET stock = stock + ?, prix_achat = ? WHERE id = ?", (item['qte'], item['prix'], item['id']))
+                    cur.execute("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (montant_total, self.partenaire['id']))
+            except sqlite3.Error as e:
+                messagebox.showerror(get_text("error"), str(e), parent=self); return
             messagebox.showinfo("نجاح", "تم تسجيل عملية الشراء بنجاح.", parent=self)
         
         if self.on_success_callback:

@@ -2,88 +2,98 @@
 # MODULE CENTRAL pour toutes les interactions avec la base de données.
 
 import sqlite3
-from tkinter import messagebox
 import traceback
+from contextlib import contextmanager
+from tkinter import messagebox
 
-# On importe le chemin depuis notre fichier de configuration
-from config import DB_PATH
+# On importe le module (et pas la valeur) pour que les tests puissent changer le chemin.
+import config
+
+
+def _connect():
+    """Ouvre une connexion avec les clés étrangères activées (nécessaire pour ON DELETE CASCADE)."""
+    conn = sqlite3.connect(config.DB_PATH)
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+@contextmanager
+def transaction():
+    """
+    Regroupe plusieurs requêtes en une seule opération : soit tout est enregistré,
+    soit rien (en cas d'erreur, tout est annulé).
+
+    Utilisation :
+        with transaction() as cur:
+            cur.execute(...)
+            cur.execute(...)
+    """
+    conn = _connect()
+    try:
+        cur = conn.cursor()
+        yield cur
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
 
 def get_prix_pour_partenaire(produit_id, partenaire_id):
     """
     Récupère le prix d'un produit pour un partenaire spécifique.
     Cherche d'abord un prix spécial. Si non trouvé, renvoie le prix de vente par défaut.
-    
-    Args:
-        produit_id (int): L'ID du produit.
-        partenaire_id (int): L'ID du partenaire.
-
-    Returns:
-        float: Le prix applicable, ou 0 si le produit n'est pas trouvé.
     """
-    # 1. Essayer de trouver un prix spécial pour ce partenaire et ce produit
     prix_special_res = execute_query(
         "SELECT prix_special FROM partenaire_prix WHERE partenaire_id = ? AND produit_id = ?",
         (partenaire_id, produit_id),
         fetch='one'
     )
-    
     if prix_special_res:
-        return prix_special_res[0] # Retourne le prix spécial s'il existe
+        return prix_special_res[0]
 
-    # 2. Si aucun prix spécial n'est trouvé, chercher le prix de vente par défaut
-    prix_defaut_res = execute_query(
-        "SELECT prix FROM produits WHERE id = ?",
-        (produit_id,),
-        fetch='one'
-    )
-    
+    prix_defaut_res = execute_query("SELECT prix FROM produits WHERE id = ?", (produit_id,), fetch='one')
     if prix_defaut_res:
-        return prix_defaut_res[0] # Retourne le prix par défaut
+        return prix_defaut_res[0]
 
-    return 0 # Retourne 0 si le produit n'existe pas
+    return 0
+
 
 def execute_query(query, params=(), fetch=None):
     """
     Exécute une requête sur la base de données SQLite de manière sécurisée.
 
-    Args:
-        query (str): La requête SQL à exécuter.
-        params (tuple): Les paramètres pour la requête.
-        fetch (str, optional): 'one' pour récupérer une ligne, 'all' pour toutes les lignes.
-
     Returns:
-        Le résultat de la requête si fetch est utilisé, 
+        Le résultat de la requête si fetch est utilisé,
         l'ID de la dernière ligne insérée pour un INSERT,
         True pour un succès sans fetch,
         ou None en cas d'erreur.
     """
     conn = None
     try:
-        conn = sqlite3.connect(DB_PATH)
+        conn = _connect()
         cur = conn.cursor()
         cur.execute(query, params)
-        
-        # Pour les opérations qui modifient la base de données
-        if any(s in query.upper() for s in ["INSERT", "UPDATE", "DELETE"]):
+
+        commande = query.lstrip().split(None, 1)[0].upper() if query.strip() else ""
+        if commande in ("INSERT", "UPDATE", "DELETE", "REPLACE"):
             conn.commit()
-            # Retourne l'ID de la dernière ligne insérée, très utile pour les ventes, etc.
-            if "INSERT" in query.upper():
+            if commande in ("INSERT", "REPLACE"):
                 return cur.lastrowid
-        
+
         if fetch == 'one':
             return cur.fetchone()
         if fetch == 'all':
             return cur.fetchall()
-            
-        return True  # Succès pour les opérations sans fetch (UPDATE, DELETE)
+
+        return True
 
     except sqlite3.Error as e:
-        # Afficher une erreur claire à l'utilisateur
         messagebox.showerror(
             "Erreur de Base de Données",
             f"Une erreur SQL est survenue. Veuillez contacter le support.\n\nErreur: {e}"
         )
-        # Afficher les détails dans la console pour le débogage
         traceback.print_exc()
         return None
     finally:

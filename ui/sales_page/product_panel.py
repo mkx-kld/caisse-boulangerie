@@ -65,7 +65,7 @@ class ProductPanel(tk.Frame):
         
         produits = self.sales_service.get_products_by_category(categorie)
         row, col = 0, 0
-        for nom, prix, photo_path in produits:
+        for produit_id, nom, prix, photo_path in produits:
             card = tk.Frame(self.produit_frame, bg="#ecf0f1", bd=1, relief="solid")
             card.grid(row=row, column=col, padx=10, pady=10)
             
@@ -81,7 +81,8 @@ class ProductPanel(tk.Frame):
                     photo_image = None
             
             # Utilise une fonction lambda pour passer les données au callback
-            command = lambda n=nom, p=int(prix): self.on_product_select({'nom': n, 'prix': p})
+            # Le prix est gardé tel quel (pas de int() qui couperait 12.50 en 12)
+            command = lambda i=produit_id, n=nom, p=float(prix or 0): self.on_product_select({'id': i, 'nom': n, 'prix': p})
             
             img_button = tk.Button(card, image=photo_image, bg="white", relief="flat", command=command)
             img_button.pack(padx=5, pady=5)

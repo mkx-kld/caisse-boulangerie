@@ -1,8 +1,13 @@
 # Fichier: services/sales_service.py
 # Rôle: Gère toute la logique métier et les interactions avec la base de données pour les ventes.
 
+import sqlite3
+import traceback
 from datetime import datetime
-from database.db_manager import execute_query
+
+from database.db_manager import execute_query, transaction
+from services.stock_service import retirer_stock, remettre_stock
+
 
 class SalesService:
     @staticmethod
@@ -13,48 +18,52 @@ class SalesService:
 
     @staticmethod
     def get_products_by_category(categorie):
-        """Récupère les produits d'une catégorie spécifique."""
-        query = "SELECT p.nom, p.prix, p.photo_path FROM produits p JOIN categories c ON p.categorie_id = c.id WHERE c.nom = ? AND p.type = 'vente' ORDER BY p.nom"
+        """Récupère les produits d'une catégorie : (id, nom, prix, photo_path)."""
+        query = "SELECT p.id, p.nom, p.prix, p.photo_path FROM produits p JOIN categories c ON p.categorie_id = c.id WHERE c.nom = ? AND p.type = 'vente' ORDER BY p.nom"
         return execute_query(query, (categorie,), fetch='all') or []
 
     @staticmethod
+    def calculer_total(panier):
+        """Total d'un panier : somme de prix x quantité, arrondi au centime."""
+        return round(sum(item['prix'] * item['qte'] for item in panier), 2)
+
+    @staticmethod
     def record_sale(panier, vendeur_id):
-        """Enregistre une vente complète (vente, détails, mise à jour stock)."""
+        """
+        Enregistre une vente complète (vente, détails, mise à jour stock) en UNE seule opération :
+        si une étape échoue, rien n'est enregistré.
+        Renvoie l'id de la vente, ou None en cas d'échec.
+        """
         if not panier or vendeur_id is None:
             return None
-        
-        total_vente = sum(item['prix'] * item['qte'] for item in panier)
-        vente_id = execute_query(
-            "INSERT INTO ventes (total, date_vente, vendeur_id) VALUES (?, datetime('now', 'localtime'), ?)",
-            (total_vente, vendeur_id)
-        )
 
-        if not vente_id:
-            return None
-
-        for item in panier:
-            # Récupère l'ID du produit et de son ingrédient de base (si composite)
-            produit_info = execute_query(
-                "SELECT id, (SELECT ingredient_id FROM produit_composition WHERE produit_final_id = p.id) as 'id_ingredient' FROM produits p WHERE nom=?",
-                (item['nom'],), fetch='one'
-            )
-            if produit_info:
-                produit_id, ingredient_id = produit_info
-                
-                # Insère les détails de la vente
-                execute_query(
-                    "INSERT INTO details_vente (vente_id, produit_id, quantite, prix_unitaire) VALUES (?, ?, ?, ?)",
-                    (vente_id, produit_id, item['qte'], item['prix'])
+        total_vente = SalesService.calculer_total(panier)
+        try:
+            with transaction() as cur:
+                cur.execute(
+                    "INSERT INTO ventes (total, date_vente, vendeur_id) VALUES (?, datetime('now', 'localtime'), ?)",
+                    (total_vente, vendeur_id)
                 )
-                
-                # Met à jour le stock du produit de base (ingrédient ou produit simple)
-                stock_to_update_id = ingredient_id if ingredient_id else produit_id
-                if stock_to_update_id:
-                    execute_query(
-                        "UPDATE produits SET stock = stock - ? WHERE id = ?",
-                        (item['qte'], stock_to_update_id)
+                vente_id = cur.lastrowid
+
+                for item in panier:
+                    produit_id = item.get('id')
+                    if produit_id is None:
+                        cur.execute("SELECT id FROM produits WHERE nom = ?", (item['nom'],))
+                        row = cur.fetchone()
+                        if not row:
+                            raise ValueError(f"Produit introuvable : {item['nom']}")
+                        produit_id = row[0]
+
+                    cur.execute(
+                        "INSERT INTO details_vente (vente_id, produit_id, quantite, prix_unitaire) VALUES (?, ?, ?, ?)",
+                        (vente_id, produit_id, item['qte'], item['prix'])
                     )
-        return vente_id
+                    retirer_stock(cur, produit_id, item['qte'])
+            return vente_id
+        except (sqlite3.Error, ValueError):
+            traceback.print_exc()
+            return None
 
     @staticmethod
     def get_daily_sales_history():
@@ -82,16 +91,20 @@ class SalesService:
 
     @staticmethod
     def delete_sale_from_history(vente_id):
-        """Supprime une vente et restaure le stock."""
-        details_vente = execute_query(
-            "SELECT produit_id, quantite FROM details_vente WHERE vente_id = ?",
-            (vente_id,), fetch='all'
-        ) or []
-        
-        for prod_id, qte in details_vente:
-            # Note: Cette logique doit être validée. Si le produit est composite,
-            # il faut remonter à l'ingrédient de base pour restaurer le stock.
-            # Pour l'instant, on se base sur le produit_id de details_vente.
-            execute_query("UPDATE produits SET stock = stock + ? WHERE id = ?", (qte, prod_id))
-            
-        execute_query("DELETE FROM ventes WHERE id = ?", (vente_id,))
+        """
+        Supprime une vente et remet le stock exactement comme il était
+        (ingrédients compris pour les produits avec recette).
+        Renvoie True si la suppression a réussi.
+        """
+        try:
+            with transaction() as cur:
+                cur.execute("SELECT produit_id, quantite FROM details_vente WHERE vente_id = ?", (vente_id,))
+                for prod_id, qte in cur.fetchall():
+                    if prod_id is not None:
+                        remettre_stock(cur, prod_id, qte)
+                cur.execute("DELETE FROM details_vente WHERE vente_id = ?", (vente_id,))
+                cur.execute("DELETE FROM ventes WHERE id = ?", (vente_id,))
+            return True
+        except sqlite3.Error:
+            traceback.print_exc()
+            return False

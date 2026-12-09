@@ -119,14 +119,19 @@ class AddSaleToCreditDialog(DynamicToplevel):
         nom_produit = self.combo_produits.get()
         prix_applicable = get_prix_pour_partenaire(self.produits_map[nom_produit]['id'], self.partner_info['id'])
         self.prix_entry.delete(0, tk.END)
-        self.prix_entry.insert(0, prix_applicable)
+        self.prix_entry.insert(0, f"{(prix_applicable or 0):g}")
         self.qte_entry.delete(0, tk.END)
         self.qte_entry.insert(0, "1")
 
     def add_to_cart(self):
         nom = self.combo_produits.get(); qte_str = self.qte_entry.get(); prix_str = self.prix_entry.get()
         if not all([nom, qte_str, prix_str]): return
-        qte = int(qte_str); prix = float(prix_str)
+        try:
+            qte = int(qte_str); prix = float(prix_str)
+            if qte <= 0 or prix < 0: raise ValueError
+        except ValueError:
+            messagebox.showerror(get_text("error"), get_text("invalid_quantity_warning"), parent=self)
+            return
         produit_id = self.produits_map[nom]['id']
         total_ligne = qte * prix
         self.panier.append({'id': produit_id, 'nom': nom, 'qte': qte, 'prix': prix, 'total': total_ligne})

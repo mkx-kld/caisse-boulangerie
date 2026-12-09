@@ -1,22 +1,22 @@
-# Fichier: utils.py (Version finale avec traduction)
+# Fichier: utils.py
 
 from translations import get_text
 
+
 def format_currency(value):
     """
-    Formate une valeur numérique en une chaîne de caractères monétaire,
-    en utilisant le symbole de la devise du fichier de traduction.
+    Formate un montant avec le symbole de la monnaie (symbole à droite).
+    - Montant rond  : 1 250 د.ج
+    - Avec centimes : 12.50 د.ج   (on n'arrondit plus 12.50 en 13)
     """
+    symbol = get_text("currency_symbol")
     try:
-        numeric_value = int(round(float(value)))
-        formatted_number = f"{numeric_value:,}".replace(",", " ")
-        
-        # MODIFIÉ : On récupère le symbole de la monnaie depuis les traductions
-        symbol = get_text("currency_symbol")
-        
-        # On revient à l'affichage que vous préférez (symbole à droite)
-        return f"{formatted_number} {symbol}"
-        
+        montant = round(float(value), 2)
     except (ValueError, TypeError):
-        # On utilise aussi le symbole traduit pour la valeur par défaut
-        return f"0 {get_text('currency_symbol')}"
+        return f"0 {symbol}"
+
+    if montant == int(montant):
+        texte = f"{int(montant):,}"
+    else:
+        texte = f"{montant:,.2f}"
+    return f"{texte.replace(',', ' ')} {symbol}"

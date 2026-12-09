@@ -76,7 +76,8 @@ class RapportClotureWindow(DynamicToplevel):
             (get_text("final_report_date"), data['date']), 
             (get_text("final_report_closing_time"), data['heure']), 
             (get_text("final_report_initial_cash"), format_currency(data['fonds_de_caisse'])), 
-            (get_text("final_report_total_sales"), f"+ {format_currency(data['total_ventes'])}"), 
+            (get_text("final_report_total_sales"), f"+ {format_currency(data['total_ventes'])}"),
+            (get_text("final_report_client_payments"), f"+ {format_currency(data.get('encaissements', 0))}"),
             (get_text("final_report_total_expenses"), format_currency(data['total_depenses']))
         ])
         
@@ -88,6 +89,11 @@ class RapportClotureWindow(DynamicToplevel):
         
         tk.Label(container, text=get_text("final_report_final_balance"), font=total_font, bg="white", fg="#16a085").grid(row=len(info)+1, column=1, sticky="e", pady=10)
         tk.Label(container, text=format_currency(data['solde_final']), font=total_font, bg="white", fg="#16a085").grid(row=len(info)+1, column=0, sticky="e", pady=10, padx=10)
-        
+
+        # Pertes (invendus, consommation) : pas de l'argent, affichées à part pour information.
+        if data.get('pertes'):
+            tk.Label(container, text=get_text("final_report_losses_info"), font=("Cairo", 14), bg="white", fg="#7f8c8d").grid(row=len(info)+2, column=1, sticky="e", pady=(15, 0))
+            tk.Label(container, text=format_currency(data['pertes']), font=("Cairo", 14), bg="white", fg="#7f8c8d").grid(row=len(info)+2, column=0, sticky="e", pady=(15, 0), padx=10)
+
         tk.Button(self, text=get_text("close_button_generic"), font=("Cairo", 18, "bold"), bg="#3498db", fg="white", relief="flat", command=self.destroy).pack(pady=25, ipadx=30)
         self.center_window()

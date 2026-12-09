@@ -167,7 +167,7 @@ class PartenairesPanel(tk.Frame):
             purchases_query = "SELECT se.date_ajout, se.cout_total, se.quantite_ajoutee, p.nom FROM stock_entries se JOIN produits p ON se.produit_id = p.id WHERE se.partenaire_id = ?"
             purchases = execute_query(purchases_query, (partner_id,), fetch='all') or []
             for date, total, qte, nom_prod in purchases:
-                history.append({'date': datetime.fromisoformat(date), 'type': get_text('trans_type_purchase'), 'amount': -total, 'desc': f"{qte}x {nom_prod}"})
+                history.append({'date': datetime.fromisoformat(date), 'type': get_text('trans_type_purchase'), 'amount': -(total or 0), 'desc': f"{qte}x {nom_prod}"})
 
         history.sort(key=lambda x: x['date'], reverse=True)
         final_balance = self.selected_partenaire_data[5]

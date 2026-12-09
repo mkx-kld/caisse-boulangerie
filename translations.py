@@ -318,7 +318,8 @@ TEXTS = {
         "final_report_total_sales": "📈 إجمالي المبيعات",
         "final_report_total_expenses": "📉 إجمالي المصاريف",
         "final_report_final_balance": "💵 الرصيد النظري في الصندوق",
-        "final_report_seller_name": "👤 اسم البائع",
+        "final_report_client_payments": "🤝 تسديدات الزبائن",
+        "final_report_losses_info": "ℹ️ خسائر (غير مباعة / استهلاك) - لا تؤثر على الصندوق",        "final_report_seller_name": "👤 اسم البائع",
         "final_report_date": "📅 التاريخ",
 
         "close_button_generic": "إغلاق",

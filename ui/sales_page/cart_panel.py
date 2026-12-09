@@ -121,7 +121,8 @@ class CartPanel(tk.Frame):
             return
         
         vente_id = selected_item[0]
-        self.sales_service.delete_sale_from_history(vente_id)
+        if not self.sales_service.delete_sale_from_history(vente_id):
+            messagebox.showerror(get_text("error"), get_text("sale_record_error"), parent=self)
         self._load_history()
 
     def _toggle_view_to_history(self):
@@ -132,7 +133,8 @@ class CartPanel(tk.Frame):
         self.btn_suppr_article.pack_forget()
         self.btn_historique.pack_forget()
         self.btn_retour_panier.pack(side="right", padx=5)
-        if self.controller.controller.role == 'admin':
+        # main_controller = l'application (MainApp), que l'on soit connecté en vendeur ou en admin
+        if self.controller.main_controller.role == 'admin':
             self.btn_suppr_vente.pack(side="right", padx=5)
         self._load_history()
 

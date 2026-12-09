@@ -5,7 +5,9 @@ from tkinter import ttk, messagebox
 from datetime import datetime
 from translations import get_text
 
-from database.db_manager import execute_query
+import sqlite3
+
+from database.db_manager import execute_query, transaction
 from ui.components.input_popups import CalculatorPopup
 from ui.components.app_dialogs import TransformationStockWindow
 
@@ -125,7 +127,7 @@ class StockPanel(tk.Frame):
         self.fournisseur_var.set("")
 
         if self.selected_produit['origine'] == 'achete':
-            self.prix_var.set(str(int(self.selected_produit['prix_achat'] or 0)))
+            self.prix_var.set(f"{(self.selected_produit['prix_achat'] or 0):g}")
             self.label_prix.grid(row=1, column=5, padx=5, pady=5, sticky="w")
             self.prix_entry.grid(row=1, column=4, padx=5, pady=5)
             self.label_fournisseur.grid(row=1, column=3, padx=5, pady=5, sticky="w")
@@ -147,29 +149,41 @@ class StockPanel(tk.Frame):
         except (ValueError, TypeError):
             messagebox.showerror(get_text("error"), get_text("enter_valid_quantity_error"), parent=self)
             return
-        
+
         id_produit = self.selected_produit['id']
         nom_produit = self.selected_produit['nom']
         user_id = self.main_controller.user_id
-        fournisseur_id, prix_unitaire = None, 0
+        fournisseur_id, prix_unitaire, cout_total = None, 0, 0
 
         if self.selected_produit['origine'] == 'achete':
             nom_fournisseur = self.fournisseur_var.get()
             if not nom_fournisseur:
                 messagebox.showerror(get_text("error"), get_text("select_supplier_error"), parent=self)
                 return
-            
+            try:
+                prix_unitaire = float(self.prix_var.get())
+                if prix_unitaire < 0: raise ValueError
+            except (ValueError, TypeError):
+                messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self)
+                return
             fournisseur_id = self.fournisseurs_map.get(nom_fournisseur)
-            prix_unitaire = float(self.prix_var.get())
-            cout_total = quantite * prix_unitaire
-            
-            execute_query("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (cout_total, fournisseur_id))
-            execute_query("UPDATE produits SET prix_achat = ? WHERE id = ?", (prix_unitaire, id_produit))
-        
-        execute_query("INSERT INTO stock_entries (produit_id, quantite_ajoutee, partenaire_id, date_ajout, user_id, prix_achat_unitaire) VALUES (?, ?, ?, datetime('now', 'localtime'), ?, ?)",
-                      (id_produit, quantite, fournisseur_id, user_id, prix_unitaire))
-        
-        execute_query("UPDATE produits SET stock = stock + ? WHERE id = ?", (quantite, id_produit))
+            cout_total = round(quantite * prix_unitaire, 2)
+
+        # Une seule opération : l'entrée de stock, le stock, le prix d'achat et la dette fournisseur
+        try:
+            with transaction() as cur:
+                cur.execute(
+                    "INSERT INTO stock_entries (produit_id, quantite_ajoutee, partenaire_id, date_ajout, user_id, prix_achat_unitaire, cout_total) VALUES (?, ?, ?, datetime('now', 'localtime'), ?, ?, ?)",
+                    (id_produit, quantite, fournisseur_id, user_id, prix_unitaire, cout_total)
+                )
+                cur.execute("UPDATE produits SET stock = stock + ? WHERE id = ?", (quantite, id_produit))
+                if fournisseur_id:
+                    cur.execute("UPDATE produits SET prix_achat = ? WHERE id = ?", (prix_unitaire, id_produit))
+                    cur.execute("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (cout_total, fournisseur_id))
+        except sqlite3.Error as e:
+            messagebox.showerror(get_text("error"), str(e), parent=self)
+            return
+
         messagebox.showinfo(get_text("success"), get_text("stock_update_success").format(product_name=nom_produit))
         self.charger_donnees_page()
     

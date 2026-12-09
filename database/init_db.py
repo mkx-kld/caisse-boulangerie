@@ -3,17 +3,17 @@
 
 import os
 import sqlite3
-from config import DB_PATH
+import config
 
 def init_db():
     """
     Initialise la base de données et crée toutes les tables si elles n'existent pas.
     """
-    data_dir = os.path.dirname(DB_PATH)
+    data_dir = os.path.dirname(config.DB_PATH)
     if not os.path.exists(data_dir):
         os.makedirs(data_dir)
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(config.DB_PATH)
     cur = conn.cursor()
 
     cur.execute("""
