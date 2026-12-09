@@ -1,17 +1,18 @@
 # Fichier: ui/admin_panels/stock_panel.py (Version Finale Corrigée et Nettoyée)
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from datetime import datetime
 from translations import get_text
 
 import sqlite3
 
 from database.db_manager import execute_query, transaction
-from ui.components.input_popups import CalculatorPopup
+from ui.components.input_popups import CalculatorPopup, demander
 from ui.dialogs.stock_dialogs import TransformationStockWindow
 import theme
 from utils import nombre_simple
+from ui.components.messages import erreur, succes
 
 class StockPanel(tk.Frame):
     def __init__(self, parent, controller):
@@ -52,7 +53,7 @@ class StockPanel(tk.Frame):
         tk.Label(form_frame, text=get_text("quantity_label_stock"), font=font_label, bg="white").grid(row=0, column=3, padx=(20,5), pady=5, sticky="w")
         qte_entry = ttk.Entry(form_frame, textvariable=self.qte_var, font=font_entry, justify="center", width=10)
         qte_entry.grid(row=0, column=2, padx=5, pady=5)
-        tk.Button(form_frame, text="✏️", font=("Cairo", 14), command=lambda: self.open_popup(CalculatorPopup, self.qte_var)).grid(row=0, column=1, padx=(5,0))
+        tk.Button(form_frame, text="✏️", font=("Cairo", 14), command=lambda: demander(self, CalculatorPopup, self.qte_var)).grid(row=0, column=1, padx=(5,0))
 
         self.label_prix = tk.Label(form_frame, text=get_text("purchase_price_label"), font=font_label, bg="white")
         self.prix_entry = ttk.Entry(form_frame, textvariable=self.prix_var, font=font_entry, justify="center", width=10)
@@ -74,10 +75,7 @@ class StockPanel(tk.Frame):
         liste_produits_frame.grid(row=0, column=0, padx=(0, 10), sticky="nsew")
         liste_produits_frame.rowconfigure(0, weight=1); liste_produits_frame.columnconfigure(0, weight=1)
         
-        style = ttk.Style(self)
-        style.configure("Stock.Treeview", font=("Cairo", 14), rowheight=35)
-        style.configure("Stock.Treeview.Heading", font=("Cairo", 16, "bold"))
-        self.produits_tree = ttk.Treeview(liste_produits_frame, columns=("stock", "nom"), show="headings", style="Stock.Treeview")
+        self.produits_tree = ttk.Treeview(liste_produits_frame, columns=("stock", "nom"), show="headings")
         self.produits_tree.heading("nom", text=get_text("product_col_stock"), anchor="e"); self.produits_tree.column("nom", anchor="e")
         self.produits_tree.heading("stock", text=get_text("current_stock_col"), anchor="center"); self.produits_tree.column("stock", anchor="center", width=150)
         self.produits_tree.grid(row=0, column=0, sticky="nsew")
@@ -90,7 +88,7 @@ class StockPanel(tk.Frame):
         historique_frame.grid(row=0, column=1, padx=(10, 0), sticky="nsew")
         historique_frame.rowconfigure(0, weight=1); historique_frame.columnconfigure(0, weight=1)
         
-        self.historique_tree = ttk.Treeview(historique_frame, columns=("user", "qte", "date"), show="headings", style="Stock.Treeview")
+        self.historique_tree = ttk.Treeview(historique_frame, columns=("user", "qte", "date"), show="headings")
         self.historique_tree.heading("date", text=get_text("datetime_col"), anchor="e"); self.historique_tree.column("date", anchor="e", width=200)
         self.historique_tree.heading("qte", text=get_text("added_quantity_col"), anchor="center"); self.historique_tree.column("qte", anchor="center", width=150)
         self.historique_tree.heading("user", text=get_text("user_col"), anchor="center"); self.historique_tree.column("user", anchor="center", width=150)
@@ -143,13 +141,13 @@ class StockPanel(tk.Frame):
 
     def valider_ajout(self):
         if not self.selected_produit:
-            messagebox.showerror(get_text("error"), get_text("select_product_error"), parent=self)
+            erreur(self, get_text("select_product_error"))
             return
         try:
             quantite = int(self.qte_var.get())
             if quantite <= 0: raise ValueError
         except (ValueError, TypeError):
-            messagebox.showerror(get_text("error"), get_text("enter_valid_quantity_error"), parent=self)
+            erreur(self, get_text("enter_valid_quantity_error"))
             return
 
         id_produit = self.selected_produit['id']
@@ -160,13 +158,13 @@ class StockPanel(tk.Frame):
         if self.selected_produit['origine'] == 'achete':
             nom_fournisseur = self.fournisseur_var.get()
             if not nom_fournisseur:
-                messagebox.showerror(get_text("error"), get_text("select_supplier_error"), parent=self)
+                erreur(self, get_text("select_supplier_error"))
                 return
             try:
                 prix_unitaire = float(self.prix_var.get())
                 if prix_unitaire < 0: raise ValueError
             except (ValueError, TypeError):
-                messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self)
+                erreur(self, get_text("invalid_amount_warning"))
                 return
             fournisseur_id = self.fournisseurs_map.get(nom_fournisseur)
             cout_total = round(quantite * prix_unitaire, 2)
@@ -183,10 +181,10 @@ class StockPanel(tk.Frame):
                     cur.execute("UPDATE produits SET prix_achat = ? WHERE id = ?", (prix_unitaire, id_produit))
                     cur.execute("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (cout_total, fournisseur_id))
         except sqlite3.Error as e:
-            messagebox.showerror(get_text("error"), str(e), parent=self)
+            erreur(self, str(e))
             return
 
-        messagebox.showinfo(get_text("success"), get_text("stock_update_success").format(product_name=nom_produit))
+        succes(self, get_text("stock_update_success").format(product_name=nom_produit))
         self.charger_donnees_page()
     
     def charger_produits_liste(self):
@@ -204,7 +202,3 @@ class StockPanel(tk.Frame):
             date_formattee = datetime.fromisoformat(date).strftime('%Y-%m-%d %H:%M')
             self.historique_tree.insert("", "end", values=(user or "N/A", f"{nombre_simple((qte or 0))}", date_formattee))
             
-    def open_popup(self, popup_class, target_var):
-        new_value = popup_class(self, initial_value=target_var.get()).show()
-        if new_value is not None:
-            target_var.set(new_value)

@@ -2,11 +2,12 @@
 # Rôle: Fenêtres liées aux produits (gestion des catégories).
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from database.db_manager import execute_query
 from ..components.base_toplevel import DynamicToplevel
-from ..components.input_popups import KeyboardPopup
+from ..components.input_popups import KeyboardPopup, demander
 import theme
+from ui.components.messages import avertir, confirmer, erreur
 
 
 class GestionCategoriesWindow(DynamicToplevel):
@@ -65,9 +66,7 @@ class GestionCategoriesWindow(DynamicToplevel):
 
     def open_keyboard(self):
         """Ouvre le clavier virtuel pour l'entrée de catégorie."""
-        new_value = KeyboardPopup(self, initial_value=self.entry_var.get()).show()
-        if new_value is not None:
-            self.entry_var.set(new_value)
+        demander(self, KeyboardPopup, self.entry_var)
 
     def charger_categories(self):
         self.listbox.delete(0, tk.END)
@@ -83,28 +82,28 @@ class GestionCategoriesWindow(DynamicToplevel):
 
     def ajouter(self):
         nouveau_nom = self.entry_var.get().strip()
-        if not nouveau_nom: messagebox.showwarning("تنبيه", "اسم الصنف لا يمكن أن يكون فارغًا.", parent=self); return
-        if execute_query("SELECT id FROM categories WHERE nom = ?", (nouveau_nom,), fetch='one'): messagebox.showerror("خطأ", "هذا الصنف موجود بالفعل.", parent=self); return
+        if not nouveau_nom: avertir(self, "اسم الصنف لا يمكن أن يكون فارغًا."); return
+        if execute_query("SELECT id FROM categories WHERE nom = ?", (nouveau_nom,), fetch='one'): erreur(self, "هذا الصنف موجود بالفعل."); return
         execute_query("INSERT INTO categories (nom) VALUES (?)", (nouveau_nom,))
         self.charger_categories()
         self.entry_var.set("")
 
     def renommer(self):
         selection = self.listbox.curselection()
-        if not selection: messagebox.showwarning("تنبيه", "الرجاء اختيار صنف لتعديله.", parent=self); return
+        if not selection: avertir(self, "الرجاء اختيار صنف لتعديله."); return
         ancien_nom = self.listbox.get(selection[0])
         nouveau_nom = self.entry_var.get().strip()
-        if not nouveau_nom: messagebox.showwarning("تنبيه", "اسم الصنف لا يمكن أن يكون فارغًا.", parent=self); return
-        if nouveau_nom != ancien_nom and execute_query("SELECT id FROM categories WHERE nom = ?", (nouveau_nom,), fetch='one'): messagebox.showerror("خطأ", "هذا الاسم مستخدم بالفعل لصنف آخر.", parent=self); return
+        if not nouveau_nom: avertir(self, "اسم الصنف لا يمكن أن يكون فارغًا."); return
+        if nouveau_nom != ancien_nom and execute_query("SELECT id FROM categories WHERE nom = ?", (nouveau_nom,), fetch='one'): erreur(self, "هذا الاسم مستخدم بالفعل لصنف آخر."); return
         execute_query("UPDATE categories SET nom = ? WHERE nom = ?", (nouveau_nom, ancien_nom))
         self.charger_categories()
         self.entry_var.set("")
 
     def supprimer(self):
         selection = self.listbox.curselection()
-        if not selection: messagebox.showwarning("تنبيه", "الرجاء اختيار صنف لحذفه.", parent=self); return
+        if not selection: avertir(self, "الرجاء اختيار صنف لحذفه."); return
         nom_a_supprimer = self.listbox.get(selection[0])
-        if messagebox.askyesno("تأكيد الحذف", f"هل أنت متأكد من حذف الصنف '{nom_a_supprimer}'؟\nسيؤدي هذا إلى إزالة الصنف من جميع المنتجات المرتبطة به.", parent=self):
+        if confirmer(self, f"هل أنت متأكد من حذف الصنف '{nom_a_supprimer}'؟\nسيؤدي هذا إلى إزالة الصنف من جميع المنتجات المرتبطة به.", "تأكيد الحذف"):
             execute_query("DELETE FROM categories WHERE nom = ?", (nom_a_supprimer,))
             self.charger_categories()
             self.entry_var.set("")

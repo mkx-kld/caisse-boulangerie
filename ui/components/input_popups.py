@@ -2,7 +2,6 @@
 # Version finale entièrement traduite
 
 import tkinter as tk
-from tkinter import ttk
 from datetime import datetime, timedelta
 import calendar
 
@@ -167,3 +166,15 @@ class CalendarPopup(DynamicToplevel):
 
     def select_date(self, day): 
         self.on_ok(datetime(self.date.year, self.date.month, day).strftime("%Y-%m-%d"))
+
+
+def demander(parent, popup, variable):
+    """
+    Ouvre le clavier, la calculatrice ou le calendrier (popup) avec la valeur actuelle de la variable,
+    et y met la nouvelle valeur. Renvoie True si l'utilisateur a validé une valeur.
+    """
+    valeur = popup(parent, initial_value=variable.get()).show()
+    if valeur in (None, ""):
+        return False
+    variable.set(valeur)
+    return True

@@ -5,9 +5,11 @@
 # Les icônes sont dessinées en grand puis réduites, pour des bords lisses.
 
 import os
+from tkinter import filedialog
+
 from PIL import Image, ImageDraw, ImageOps, ImageTk
 
-import theme
+from translations import get_text
 
 ECHELLE = 4  # on dessine 4 fois plus grand, puis on réduit
 
@@ -104,3 +106,26 @@ def image_produit(photo_path, nom_categorie, taille=56):
     if cle not in _cache:
         _cache[cle] = ImageTk.PhotoImage(_dessiner(famille, taille))
     return _cache[cle]
+
+
+# ---------------------------------------------------------------------------
+# Aperçu de photo (produit, employé) : une seule fonction pour tout le programme
+# ---------------------------------------------------------------------------
+
+def afficher_photo(label, chemin, taille=170):
+    """Montre la photo `chemin` dans le Label (réduite à `taille` px) ; sinon « لا توجد صورة »."""
+    photo = None
+    if chemin and os.path.exists(chemin):
+        try:
+            img = ImageOps.exif_transpose(Image.open(chemin))
+            img.thumbnail((taille, taille))
+            photo = ImageTk.PhotoImage(img)
+        except Exception:
+            photo = None
+    label.config(image=photo or "", text="" if photo else get_text("no_photo"))
+    label.image = photo          # garder une référence, sinon Tk efface l'image
+
+
+def choisir_photo(parent):
+    """Fenêtre de choix d'une image ; renvoie son chemin, ou None si on annule."""
+    return filedialog.askopenfilename(parent=parent, filetypes=[("Images", "*.png *.jpg *.jpeg")]) or None

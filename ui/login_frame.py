@@ -2,7 +2,6 @@
 # Version finale, entièrement traduite via get_text
 
 import tkinter as tk
-from tkinter import messagebox
 from PIL import Image, ImageTk
 import os
 
@@ -10,6 +9,7 @@ from translations import get_text
 from services.auth_service import connecter, secondes_de_blocage
 from .dialogs.user_dialogs import ChangerMotDePasseWindow
 import theme
+from ui.components.messages import avertir, erreur
 
 class LoginFrame(tk.Frame):
     def __init__(self, parent, controller):
@@ -68,19 +68,19 @@ class LoginFrame(tk.Frame):
         motdepasse = self.entry_pass.get()
 
         if not utilisateur or not motdepasse:
-            messagebox.showwarning(get_text("empty_field_title"), get_text("fill_all_fields_warning"), parent=self)
+            avertir(self, get_text("fill_all_fields_warning"), get_text("empty_field_title"))
             return
 
         attente = secondes_de_blocage(utilisateur)
         if attente:
             self.entry_pass.delete(0, tk.END)
-            messagebox.showerror(get_text("login_error_title"), get_text("login_blocked").format(seconds=attente), parent=self)
+            erreur(self, get_text("login_blocked").format(seconds=attente), get_text("login_error_title"))
             return
 
         compte = connecter(utilisateur, motdepasse)  # mot de passe vérifié contre l'empreinte chiffrée
         if not compte:
             self.entry_pass.delete(0, tk.END)
-            messagebox.showerror(get_text("login_error_title"), get_text("invalid_credentials_error"), parent=self)
+            erreur(self, get_text("invalid_credentials_error"), get_text("login_error_title"))
             return
 
         # Mot de passe provisoire ou par défaut : il faut le changer avant d'entrer

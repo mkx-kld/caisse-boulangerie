@@ -4,7 +4,7 @@
 #   - À gauche : l'argent sorti aujourd'hui, avec le total, pour voir ce qui est déjà enregistré.
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 
 from translations import get_text
 from services.expense_service import ExpenseService
@@ -12,6 +12,7 @@ from services.partner_service import PartnerService
 from utils import format_currency, lire_nombre, nombre_simple, libelle_operation
 from ..components.style import bouton, carte, titre, tableau, vider
 import theme
+from ui.components.messages import avertir, erreur
 
 POLICE_CHAMP = (theme.POLICE, 15)
 ONGLETS = (("achat", "tab_buy_product"), ("fournisseur", "tab_pay_supplier"),
@@ -291,16 +292,16 @@ class ExpensesManagementFrame(tk.Frame):
         qte = lire_nombre(self.purchase_qte_var.get(), decimales=3)   # ex: 2.5 kg de farine
         prix = lire_nombre(self.purchase_prix_var.get())
         if not produit:
-            messagebox.showwarning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self); return
+            avertir(self, get_text("fill_all_fields_warning")); return
         if not qte or qte <= 0:
-            messagebox.showwarning(get_text("warning"), get_text("invalid_quantity_warning"), parent=self); return
+            avertir(self, get_text("invalid_quantity_warning")); return
         if prix is None:
-            messagebox.showwarning(get_text("warning"), get_text("invalid_amount_warning"), parent=self); return
+            avertir(self, get_text("invalid_amount_warning")); return
 
         fournisseur = self._fournisseur_choisi()
         paye_comptant = self.purchase_mode_var.get() == "comptant"
         if not paye_comptant and not fournisseur:
-            messagebox.showwarning(get_text("warning"), get_text("purchase_need_supplier"), parent=self); return
+            avertir(self, get_text("purchase_need_supplier")); return
 
         success, message = self.expense_service.record_product_purchase(
             produit[0], qte, prix, fournisseur[0] if fournisseur else None,
@@ -313,16 +314,16 @@ class ExpensesManagementFrame(tk.Frame):
             self._maj_infos_achat()
             self._confirmation(message)
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            erreur(self, message)
 
     # ------------------------------------------------------------------ paiement fournisseur
     def record_supplier_payment(self):
         nom = self.supplier_combo.get()
         montant = lire_nombre(self.supplier_amount_var.get())
         if not nom:
-            messagebox.showwarning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self); return
+            avertir(self, get_text("fill_all_fields_warning")); return
         if not montant:
-            messagebox.showwarning(get_text("warning"), get_text("invalid_amount_warning"), parent=self); return
+            avertir(self, get_text("invalid_amount_warning")); return
         supplier_id = next((s[0] for s in self.resale_suppliers if s[1] == nom), None)
         success, message = self.partner_service.record_payment(supplier_id, montant, self.main_controller.user_id)
         if success:
@@ -330,7 +331,7 @@ class ExpensesManagementFrame(tk.Frame):
             self.supplier_amount_var.set("")
             self._confirmation(message)
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            erreur(self, message)
 
     # ------------------------------------------------------------------ salaires
     def on_employee_select(self, event=None):
@@ -343,9 +344,9 @@ class ExpensesManagementFrame(tk.Frame):
         nom = self.employee_combo.get()
         montant = lire_nombre(self.salary_var.get())
         if not nom:
-            messagebox.showwarning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self); return
+            avertir(self, get_text("fill_all_fields_warning")); return
         if not montant:
-            messagebox.showwarning(get_text("warning"), get_text("invalid_amount_warning"), parent=self); return
+            avertir(self, get_text("invalid_amount_warning")); return
         employee_id = next((e[0] for e in self.employees if e[1] == nom), None)
         success, message = self.expense_service.record_salary_payment(employee_id, montant, self.main_controller.user_id)
         if success:
@@ -353,20 +354,20 @@ class ExpensesManagementFrame(tk.Frame):
             self.salary_var.set("")
             self._confirmation(message)
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            erreur(self, message)
 
     # ------------------------------------------------------------------ autre dépense
     def record_other_expense(self):
         description = self.other_desc_var.get().strip()
         montant = lire_nombre(self.other_amount_var.get())
         if not description:
-            messagebox.showwarning(get_text("warning"), get_text("fill_all_fields_warning"), parent=self); return
+            avertir(self, get_text("fill_all_fields_warning")); return
         if not montant:
-            messagebox.showwarning(get_text("warning"), get_text("invalid_amount_warning"), parent=self); return
+            avertir(self, get_text("invalid_amount_warning")); return
         success, message = self.expense_service.record_manual_expense(description, montant, self.main_controller.user_id)
         if success:
             self.other_desc_var.set("")
             self.other_amount_var.set("")
             self._confirmation(message)
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            erreur(self, message)

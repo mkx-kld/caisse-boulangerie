@@ -2,12 +2,13 @@
 # Rôle: Fenêtres liées aux comptes : changer son mot de passe, gérer les utilisateurs (admin).
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 
 from translations import get_text
 from services import auth_service
 from ..components.base_toplevel import DynamicToplevel
 import theme
+from ui.components.messages import avertir, confirmer, erreur, succes
 
 FOND = theme.FOND
 POLICE = ("Cairo", 14)
@@ -54,12 +55,12 @@ class ChangerMotDePasseWindow(DynamicToplevel):
     def _valider(self):
         nouveau, confirmation = self.nouveau_var.get(), self.confirm_var.get()
         if nouveau != confirmation:
-            messagebox.showerror(get_text("error"), get_text("passwords_dont_match"), parent=self); return
+            erreur(self, get_text("passwords_dont_match")); return
         ancien = self.ancien_connu if self.ancien_connu is not None else self.ancien_var.get()
         ok, message = auth_service.changer_mot_de_passe(self.user_id, ancien, nouveau)
         if not ok:
-            messagebox.showerror(get_text("error"), message, parent=self); return
-        messagebox.showinfo(get_text("success"), get_text("password_changed"), parent=self)
+            erreur(self, message); return
+        succes(self, get_text("password_changed"))
         self.on_ok(True)
 
 
@@ -88,7 +89,7 @@ class NouvelUtilisateurWindow(DynamicToplevel):
     def _valider(self):
         ok, message = auth_service.creer_utilisateur(self.nom_var.get(), self.mdp_var.get(), self.roles[self.role_var.get()])
         if not ok:
-            messagebox.showerror(get_text("error"), message, parent=self); return
+            erreur(self, message); return
         self.on_ok(True)
 
 
@@ -107,7 +108,7 @@ class MotDePasseProvisoireWindow(DynamicToplevel):
     def _valider(self):
         ok, message = auth_service.reinitialiser_mot_de_passe(self.user_id, self.mdp_var.get())
         if not ok:
-            messagebox.showerror(get_text("error"), message, parent=self); return
+            erreur(self, message); return
         self.on_ok(True)
 
 
@@ -120,10 +121,7 @@ class UtilisateursWindow(DynamicToplevel):
         tk.Label(self, text=get_text("users_title"), font=("Cairo", 22, "bold"), bg=FOND, fg=theme.FONCE).pack(pady=(15, 5))
         cadre = tk.Frame(self, bg="white", bd=1, relief="solid"); cadre.pack(padx=20, pady=10, fill="both", expand=True)
 
-        style = ttk.Style(self)
-        style.configure("Users.Treeview", font=("Cairo", 14), rowheight=34)
-        style.configure("Users.Treeview.Heading", font=("Cairo", 14, "bold"))
-        self.tree = ttk.Treeview(cadre, columns=("changer", "role", "nom"), show="headings", style="Users.Treeview", height=8)
+        self.tree = ttk.Treeview(cadre, columns=("changer", "role", "nom"), show="headings", height=8)
         for col, texte, largeur in (("nom", get_text("username_col"), 200), ("role", get_text("role_col"), 120), ("changer", get_text("must_change_col"), 200)):
             self.tree.heading(col, text=texte, anchor="center"); self.tree.column(col, width=largeur, anchor="center")
         self.tree.tag_configure("provisoire", foreground=theme.ORANGE_FONCE)
@@ -148,7 +146,7 @@ class UtilisateursWindow(DynamicToplevel):
     def _selection(self):
         sel = self.tree.selection()
         if not sel:
-            messagebox.showwarning(get_text("warning"), get_text("select_user_warning"), parent=self); return None
+            avertir(self, get_text("select_user_warning")); return None
         return sel[0], self.tree.item(sel[0])["values"][2]
 
     def _ajouter(self):
@@ -157,14 +155,14 @@ class UtilisateursWindow(DynamicToplevel):
     def _reinitialiser(self):
         choix = self._selection()
         if choix and MotDePasseProvisoireWindow(self, int(choix[0]), choix[1]).show():
-            messagebox.showinfo(get_text("success"), get_text("password_changed"), parent=self)
+            succes(self, get_text("password_changed"))
             self._charger()
 
     def _supprimer(self):
         choix = self._selection()
         if not choix: return
-        if not messagebox.askyesno(get_text("confirm_delete_title"), get_text("delete_user_confirm").format(name=choix[1]), parent=self): return
+        if not confirmer(self, get_text("delete_user_confirm").format(name=choix[1]), get_text("confirm_delete_title")): return
         ok, message = auth_service.supprimer_utilisateur(int(choix[0]), self.connecte_id)
         if not ok:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            erreur(self, message)
         self._charger()

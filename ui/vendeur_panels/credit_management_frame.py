@@ -5,17 +5,17 @@
 #                ou, si aucun client n'est choisi, les ventes à crédit d'un jour.
 
 import tkinter as tk
-from tkinter import messagebox
 from datetime import date, datetime
 
 from database.db_manager import execute_query
 from translations import get_text
 from services.partner_service import PartnerService
 from utils import format_currency, nombre_simple, libelle_operation
-from ..dialogs.credit_dialogs import CreateOrEditPrivateClientDialog, RecordPaymentDialog, AddSaleToCreditDialog
+from ..dialogs.credit_dialogs import CreateOrEditPrivateClientDialog, RecordPaymentDialog, PanierPartenaireWindow
 from ..components.input_popups import CalendarPopup
 from ..components.style import bouton, bouton_clair, activer, carte, titre, tableau, vider
 import theme
+from ui.components.messages import confirmer, erreur
 
 
 class CreditManagementFrame(tk.Frame):
@@ -242,18 +242,17 @@ class CreditManagementFrame(tk.Frame):
     def delete_private_client(self):
         if not self.selected_partner_id or self.selected_partner_type != 'client_particulier':
             return
-        if messagebox.askyesno(get_text("confirm_delete_title"), get_text("item_delete_confirm"), parent=self):
+        if confirmer(self, get_text("item_delete_confirm"), get_text("confirm_delete_title")):
             ok, message = self.partner_service.delete_private_client(self.selected_partner_id)
             if ok:
                 self.load_clients()
             else:
-                messagebox.showerror(get_text("error"), message, parent=self)
+                erreur(self, message)
 
     def add_sale_to_client(self):
         if not self.selected_partner_id:
             return
-        nom = execute_query("SELECT nom FROM partenaires WHERE id=?", (self.selected_partner_id,), fetch='one')[0]
-        if AddSaleToCreditDialog(self, self.main_controller, {'id': self.selected_partner_id, 'nom': nom}).show():
+        if PanierPartenaireWindow(self, self.main_controller.user_id, self.selected_partner_id).show():
             self._apres_modification()
 
     def record_payment(self):

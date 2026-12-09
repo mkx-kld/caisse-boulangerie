@@ -4,12 +4,11 @@
 import tkinter as tk
 from tkinter import ttk
 from datetime import datetime
-import os
-from PIL import Image, ImageTk, ImageOps
 from database.db_manager import execute_query
 from ..components.base_toplevel import DynamicToplevel
 import theme
 from utils import format_currency
+from ui.components.icones import afficher_photo
 
 
 class EmployeDetailsWindow(DynamicToplevel):
@@ -35,7 +34,7 @@ class EmployeDetailsWindow(DynamicToplevel):
         self.certificat_label = tk.Label(info_frame, text="صلاحية الشهادة: ", font=("Cairo", 14), bg="white", anchor="e"); self.certificat_label.grid(row=3, column=1, sticky="e", padx=10)
         hist_frame = tk.LabelFrame(main_frame, text=" سجل المدفوعات ", font=("Cairo", 16, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove")
         hist_frame.grid(row=1, column=0, sticky="nsew"); hist_frame.rowconfigure(0, weight=1); hist_frame.columnconfigure(0, weight=1)
-        tree = ttk.Treeview(hist_frame, columns=("commentaire", "date", "montant"), show="headings", style="Employes.Treeview")
+        tree = ttk.Treeview(hist_frame, columns=("commentaire", "date", "montant"), show="headings")
         tree.heading("montant", text="المبلغ"); tree.column("montant", anchor="center", width=150)
         tree.heading("date", text="التاريخ"); tree.column("date", anchor="center", width=200)
         tree.heading("commentaire", text="ملاحظة"); tree.column("commentaire", anchor="e")
@@ -61,9 +60,4 @@ class EmployeDetailsWindow(DynamicToplevel):
         self.salaire_label.config(text=f"الراتب: {format_currency(salaire or 0)}")
         self.certificat_label.config(text=f"صلاحية الشهادة: {date_cert or 'غير محدد'}")
 
-        if photo_path and os.path.exists(photo_path):
-            try:
-                img = Image.open(photo_path); img = ImageOps.exif_transpose(img); img.thumbnail((150, 150))
-                photo = ImageTk.PhotoImage(img)
-                self.photo_label.config(image=photo, text=""); self.photo_label.image = photo
-            except Exception: pass
+        afficher_photo(self.photo_label, photo_path, 150)

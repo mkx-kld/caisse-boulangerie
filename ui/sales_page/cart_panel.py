@@ -3,13 +3,14 @@
 #       Affiche aussi l'historique des ventes du jour (bouton « سجل اليوم » de la barre du haut).
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 
 from services.sales_service import SalesService
 from translations import get_text
 from utils import format_currency, nombre_simple, lire_nombre
 from ui.components.input_popups import CalculatorPopup
 import theme
+from ui.components.messages import avertir, confirmer, erreur
 
 BILLETS = (200, 500, 1000, 2000)
 LARGEUR = 450
@@ -70,11 +71,8 @@ class CartPanel(tk.Frame):
         self.zone_historique = tk.Frame(self, bg=theme.BLANC)
         self.zone_historique.rowconfigure(0, weight=1)
         self.zone_historique.columnconfigure(0, weight=1)
-        style = ttk.Style(self)
-        style.configure("Panier.Treeview", font=(theme.POLICE, 12), rowheight=34)
-        style.configure("Panier.Treeview.Heading", font=(theme.POLICE, 12, "bold"))
         self.historique_tree = ttk.Treeview(self.zone_historique, columns=("details", "total", "heure"),
-                                            show="headings", style="Panier.Treeview")
+                                            show="headings")
         for col, texte, larg in (("heure", get_text("time_col"), 60), ("total", get_text("total_label"), 105),
                                  ("details", get_text("product_col"), 245)):
             self.historique_tree.heading(col, text=texte, anchor="e")
@@ -159,7 +157,7 @@ class CartPanel(tk.Frame):
             return
         qte = lire_nombre(str(valeur), decimales=3)
         if qte is None or qte <= 0:
-            messagebox.showwarning(get_text("warning"), get_text("invalid_quantity_warning"), parent=self)
+            avertir(self, get_text("invalid_quantity_warning"))
             return
         self.panier[index]['qte'] = qte
         self._rafraichir()
@@ -304,10 +302,10 @@ class CartPanel(tk.Frame):
     def _supprimer_vente(self):
         choix = self.historique_tree.selection()
         if not choix:
-            messagebox.showwarning(get_text("warning"), get_text("select_sale_to_delete_warning"), parent=self)
+            avertir(self, get_text("select_sale_to_delete_warning"))
             return
-        if not messagebox.askyesno(get_text("confirm_delete_title"), get_text("confirm_delete_sale_message"), parent=self):
+        if not confirmer(self, get_text("confirm_delete_sale_message"), get_text("confirm_delete_title")):
             return
         if not SalesService.delete_sale_from_history(choix[0]):
-            messagebox.showerror(get_text("error"), get_text("sale_record_error"), parent=self)
+            erreur(self, get_text("sale_record_error"))
         self._charger_historique()

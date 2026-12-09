@@ -9,12 +9,14 @@ import theme
 
 
 def appliquer_style_tableaux(racine):
-    """Tableaux (Treeview) de tout le programme : police Cairo, lignes plus hautes, en-têtes en gras."""
+    """Tableaux (Treeview) de TOUT le programme : police Cairo, lignes hautes, en-têtes en gras.
+    C'est le seul endroit où leur style est défini (aucune page ne le redéfinit)."""
     style = ttk.Style(racine)
-    style.configure("Treeview", font=(theme.POLICE, 12), rowheight=34)
-    style.configure("Treeview.Heading", font=(theme.POLICE, 12, "bold"))
+    style.configure("Treeview", font=(theme.POLICE, 13), rowheight=36)
+    style.configure("Treeview.Heading", font=(theme.POLICE, 13, "bold"))
+    style.map("Treeview", background=[("selected", theme.BLEU)], foreground=[("selected", theme.BLANC)])
     style.configure("TCombobox", padding=4)
-    racine.option_add("*TCombobox*Listbox.font", (theme.POLICE, 12))
+    racine.option_add("*TCombobox*Listbox.font", (theme.POLICE, 13))
 
 
 def bouton(parent, texte, couleur, commande, taille=14, **options):

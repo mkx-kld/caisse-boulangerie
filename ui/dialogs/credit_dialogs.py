@@ -2,16 +2,19 @@
 # AMÉLIORATIONS : Titres traduits, boutons plus grands, claviers virtuels ajoutés.
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from database.db_manager import execute_query, get_prix_pour_partenaire
 from translations import get_text
 from services.partner_service import PartnerService
 from ..components.base_toplevel import DynamicToplevel
-from ..components.input_popups import KeyboardPopup, CalculatorPopup
-from utils import format_currency, nombre_simple
+from ..components.input_popups import KeyboardPopup, CalculatorPopup, demander
+from utils import format_currency, lire_nombre, nombre_simple
 from services.stock_service import verifier_stock
 from ..components.stock_alert import avertir_stock
 import theme
+from ui.components.messages import avertir, confirmer, erreur, succes
+from ui.components.style import bouton, bouton_clair, carte, tableau, titre
+from services.expense_service import ExpenseService
 
 class CreateOrEditPrivateClientDialog(DynamicToplevel):
     def __init__(self, parent, client_info=None):
@@ -29,29 +32,25 @@ class CreateOrEditPrivateClientDialog(DynamicToplevel):
         self.nom_var = tk.StringVar(value=client_info['nom'] if client_info else "")
         tk.Entry(name_frame, textvariable=self.nom_var, font=("Cairo", 14), justify="right").pack(side='right', expand=True, fill='x')
         # Ajout du clavier virtuel
-        tk.Button(name_frame, text="✏️", font=("Arial", 12), command=lambda: self.open_popup(KeyboardPopup, self.nom_var)).pack(side='right', padx=(0,5))
+        tk.Button(name_frame, text="✏️", font=("Arial", 12), command=lambda: demander(self, KeyboardPopup, self.nom_var)).pack(side='right', padx=(0,5))
 
         tk.Label(self, text=get_text("partner_phone_label"), font=("Cairo", 14), bg=theme.FOND).pack(pady=(10,0))
         phone_frame = tk.Frame(self, bg=theme.FOND); phone_frame.pack(padx=20, pady=5, fill='x')
         self.tel_var = tk.StringVar(value=client_info['tel'] if client_info else "")
         tk.Entry(phone_frame, textvariable=self.tel_var, font=("Cairo", 14), justify="right").pack(side='right', expand=True, fill='x')
         # Ajout du pavé numérique
-        tk.Button(phone_frame, text="✏️", font=("Arial", 12), command=lambda: self.open_popup(CalculatorPopup, self.tel_var)).pack(side='right', padx=(0,5))
+        tk.Button(phone_frame, text="✏️", font=("Arial", 12), command=lambda: demander(self, CalculatorPopup, self.tel_var)).pack(side='right', padx=(0,5))
         
         confirm_text_key = "save_button" if self.client_info else "confirm"
         tk.Button(self, text=get_text(confirm_text_key), command=self.confirm, bg=theme.VERT, **btn_config).pack(pady=20, fill="x", padx=20)
         
         self.center_window()
 
-    def open_popup(self, popup_class, target_var):
-        new_val = popup_class(self, initial_value=target_var.get()).show()
-        if new_val is not None: target_var.set(new_val)
-
     def confirm(self):
         nom = self.nom_var.get().strip()
         tel = self.tel_var.get().strip()
         if not nom:
-            messagebox.showwarning(get_text("warning"), get_text("partner_name_required"), parent=self)
+            avertir(self, get_text("partner_name_required"))
             return
         
         if self.client_info:
@@ -60,103 +59,140 @@ class CreateOrEditPrivateClientDialog(DynamicToplevel):
             success, message = self.partner_service.create_private_client(nom, tel)
         
         if success:
-            messagebox.showinfo(get_text("success"), message, parent=self)
+            succes(self, message)
             self.on_ok(True)
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            erreur(self, message)
 
 
-class AddSaleToCreditDialog(DynamicToplevel):
-    def __init__(self, parent, controller, partner_info):
-        # Titre traduit
-        title = get_text("add_credit_sale_title").format(name=partner_info['nom'])
-        super().__init__(parent, title=title)
-        
-        self.controller = controller
-        self.partner_info = partner_info
-        self.partner_service = PartnerService()
-        self.panier = []
+class PanierPartenaireWindow(DynamicToplevel):
+    """
+    Panier « à crédit » avec un partenaire, utilisé côté vendeur ET côté admin :
+      - client (pro ou particulier) : livraison à crédit, à son prix spécial s'il en a un ;
+        sa dette augmente (PartnerService.add_credit_sale).
+      - fournisseur : achat à crédit de matières premières ou de produits achetés ;
+        notre dette augmente (ExpenseService.record_supplier_credit_purchase).
+    show() renvoie True si l'opération a été enregistrée.
+    """
 
-        produits_disponibles = execute_query("SELECT id, nom, prix FROM produits WHERE type='vente' ORDER BY nom", fetch='all') or []
-        self.produits_map = {p[1]: {'id': p[0], 'prix': p[2] or 0} for p in produits_disponibles}
+    def __init__(self, parent, user_id, partenaire_id):
+        nom, self.type_partenaire = execute_query("SELECT nom, type_partenaire FROM partenaires WHERE id=?",
+                                                  (partenaire_id,), fetch='one')
+        self.fournisseur = self.type_partenaire == 'fournisseur'
+        titre_fenetre = get_text("supplier_purchase_title").format(nom=nom) if self.fournisseur \
+            else get_text("add_credit_sale_title").format(name=nom)
+        super().__init__(parent, title=titre_fenetre)
+        self.user_id, self.partenaire_id, self.panier = user_id, partenaire_id, []
 
-        main_frame = tk.Frame(self, bg=theme.FOND, padx=15, pady=15)
-        main_frame.pack(fill="both", expand=True)
-        main_frame.columnconfigure(0, weight=1); main_frame.rowconfigure(1, weight=1)
+        if self.fournisseur:
+            produits = execute_query("SELECT id, nom, prix_achat FROM produits WHERE type='consommation' OR origine='achete' "
+                                     "ORDER BY nom", fetch='all') or []
+        else:
+            produits = execute_query("SELECT id, nom, prix FROM produits WHERE type='vente' ORDER BY nom", fetch='all') or []
+        self.produits = {nom_p: (pid, prix or 0) for pid, nom_p, prix in produits}
 
-        form_frame = tk.LabelFrame(main_frame, text=get_text("add_product_button_popup"), font=("Cairo", 14), bg="white", padx=10, pady=10)
-        form_frame.grid(row=0, column=0, sticky="ew")
-        
-        tk.Label(form_frame, text=get_text("product_label_popup"), font=("Cairo", 12), bg="white").pack(side="left", padx=5)
-        self.combo_produits = ttk.Combobox(form_frame, values=list(self.produits_map.keys()), state="readonly", font=("Cairo", 12), justify="right")
-        self.combo_produits.pack(side="left", padx=5, expand=True, fill='x')
-        self.combo_produits.bind("<<ComboboxSelected>>", self.on_produit_select)
-        
-        tk.Label(form_frame, text=get_text("quantity_label_popup"), font=("Cairo", 12), bg="white").pack(side="left", padx=5)
-        self.qte_entry = tk.Entry(form_frame, font=("Cairo", 12), width=5, justify="center")
-        self.qte_entry.pack(side="left", padx=5)
-        
-        tk.Label(form_frame, text=get_text("price_label_popup"), font=("Cairo", 12), bg="white").pack(side="left", padx=5)
-        self.prix_entry = tk.Entry(form_frame, font=("Cairo", 12), width=8, justify="center")
-        self.prix_entry.pack(side="left", padx=5)
+        cadre = carte(self, padx=18, pady=14)
+        cadre.pack(fill="both", expand=True, padx=12, pady=12)
+        cadre.columnconfigure(0, weight=1)
+        cadre.rowconfigure(3, weight=1)
+        titre(cadre, titre_fenetre, 18, anchor="e").grid(row=0, column=0, sticky="ew")
 
-        tk.Button(form_frame, text="➕", font=("Cairo", 12, "bold"), bg=theme.BLEU, fg="white", command=self.add_to_cart).pack(side="left", padx=10)
+        # Ligne d'ajout : produit, quantité, prix, ➕ (de droite à gauche)
+        ligne = tk.Frame(cadre, bg=theme.BLANC)
+        ligne.grid(row=1, column=0, sticky="ew", pady=(10, 4))
+        police = (theme.POLICE, 13)
+        tk.Label(ligne, text=get_text("product_label_popup").rstrip(":"), font=police, bg=theme.BLANC).pack(side="right")
+        self.combo = ttk.Combobox(ligne, values=list(self.produits), state="readonly", justify="right", font=police, width=22)
+        self.combo.pack(side="right", padx=6)
+        self.combo.bind("<<ComboboxSelected>>", self._produit_choisi)
+        tk.Label(ligne, text=get_text("quantity_label_popup").rstrip(":"), font=police, bg=theme.BLANC).pack(side="right", padx=(8, 0))
+        self.qte_var = tk.StringVar()
+        tk.Entry(ligne, textvariable=self.qte_var, font=police, width=6, justify="center", relief="solid", bd=1).pack(side="right", padx=4)
+        tk.Button(ligne, text="✏️", relief="flat", bg=theme.FOND, cursor="hand2",
+                  command=lambda: demander(self, CalculatorPopup, self.qte_var)).pack(side="right")
+        cle_prix = "price_label_popup" if self.fournisseur else "special_price_label"
+        tk.Label(ligne, text=get_text(cle_prix).rstrip(":"), font=police, bg=theme.BLANC).pack(side="right", padx=(8, 0))
+        self.prix_var = tk.StringVar()
+        tk.Entry(ligne, textvariable=self.prix_var, font=police, width=8, justify="center", relief="solid", bd=1).pack(side="right", padx=4)
+        bouton(ligne, "➕", theme.BLEU, self._ajouter, taille=13, padx=12, pady=2).pack(side="right", padx=(8, 0))
 
-        panier_frame = tk.LabelFrame(main_frame, text=get_text("cart_title_popup"), font=("Cairo", 14), bg="white", padx=10, pady=10)
-        panier_frame.grid(row=1, column=0, sticky="nsew", pady=10)
-        panier_frame.rowconfigure(0, weight=1); panier_frame.columnconfigure(0, weight=1)
-        
-        self.panier_tree = ttk.Treeview(panier_frame, columns=("total", "prix", "qte", "nom"), show="headings")
-        self.panier_tree.heading("nom", text=get_text("col_product_popup")); self.panier_tree.column("nom", anchor="e")
-        self.panier_tree.heading("qte", text=get_text("col_quantity_popup")); self.panier_tree.column("qte", width=60, anchor="center")
-        self.panier_tree.heading("prix", text=get_text("col_price_popup")); self.panier_tree.column("prix", width=80, anchor="e")
-        self.panier_tree.heading("total", text=get_text("col_total_popup")); self.panier_tree.column("total", width=100, anchor="e")
-        self.panier_tree.grid(row=0, column=0, sticky="nsew")
+        # Le panier
+        titre(cadre, get_text("purchase_list" if self.fournisseur else "delivery_list"), 14, anchor="e").grid(
+            row=2, column=0, sticky="ew", pady=(8, 2))
+        zone, self.arbre = tableau(cadre, [("total", get_text("col_total_popup"), 110), ("prix", get_text("col_price_popup"), 100),
+                                           ("qte", get_text("col_quantity_popup"), 70), ("nom", get_text("col_product_popup"), 200)],
+                                   hauteur=7)
+        zone.grid(row=3, column=0, sticky="nsew")
 
-        tk.Button(main_frame, text=get_text("validate_and_add_credit"), font=("Cairo", 14, "bold"), bg=theme.VERT, fg="white", pady=10, command=self.validate_sale).grid(row=2, column=0, pady=10, sticky="ew")
-        
-        self.geometry("600x500")
+        bas = tk.Frame(cadre, bg=theme.BLANC)
+        bas.grid(row=4, column=0, sticky="ew", pady=(8, 0))
+        self.lbl_total = tk.Label(bas, font=(theme.POLICE, 16, "bold"), bg=theme.BLANC, fg=theme.FONCE)
+        self.lbl_total.pack(side="right")
+        bouton_clair(bas, get_text("remove_line_button"), theme.ROUGE, self._retirer).pack(side="left")
+        cle_bouton = "confirm_supplier_credit_button" if self.fournisseur else "confirm_delivery_button"
+        bouton(cadre, get_text(cle_bouton), theme.VERT, self._valider, taille=15, pady=8).grid(row=5, column=0, sticky="ew", pady=(10, 0))
+        self._maj_total()
         self.center_window()
 
-    def on_produit_select(self, event):
-        nom_produit = self.combo_produits.get()
-        prix_applicable = get_prix_pour_partenaire(self.produits_map[nom_produit]['id'], self.partner_info['id'])
-        self.prix_entry.delete(0, tk.END)
-        self.prix_entry.insert(0, f"{nombre_simple((prix_applicable or 0))}")
-        self.qte_entry.delete(0, tk.END)
-        self.qte_entry.insert(0, "1")
+    def _produit_choisi(self, _e=None):
+        produit_id, prix = self.produits[self.combo.get()]
+        if not self.fournisseur:
+            prix = get_prix_pour_partenaire(produit_id, self.partenaire_id) or 0
+        self.prix_var.set(nombre_simple(prix))
+        self.qte_var.set("1")
 
-    def add_to_cart(self):
-        nom = self.combo_produits.get(); qte_str = self.qte_entry.get(); prix_str = self.prix_entry.get()
-        if not all([nom, qte_str, prix_str]): return
-        try:
-            qte = int(qte_str); prix = float(prix_str)
-            if qte <= 0 or prix < 0: raise ValueError
-        except ValueError:
-            messagebox.showerror(get_text("error"), get_text("invalid_quantity_warning"), parent=self)
+    def _ajouter(self):
+        nom = self.combo.get()
+        if not nom:
+            avertir(self, get_text("fill_all_fields_warning"))
             return
-        produit_id = self.produits_map[nom]['id']
-        total_ligne = qte * prix
-        self.panier.append({'id': produit_id, 'nom': nom, 'qte': qte, 'prix': prix, 'total': total_ligne})
-        self.panier_tree.insert("", "end", values=(format_currency(total_ligne), format_currency(prix), qte, nom))
-        self.combo_produits.set(''); self.qte_entry.delete(0, tk.END); self.prix_entry.delete(0, tk.END)
+        qte, prix = lire_nombre(self.qte_var.get()), lire_nombre(self.prix_var.get())
+        if qte is None or qte <= 0 or prix is None or prix < 0:
+            erreur(self, get_text("invalid_quantity_warning"))
+            return
+        self.panier.append({'id': self.produits[nom][0], 'nom': nom, 'qte': qte, 'prix': prix})
+        self.arbre.insert("", "end", values=(format_currency(qte * prix), format_currency(prix), nombre_simple(qte), nom))
+        self.combo.set("")
+        self.qte_var.set("")
+        self.prix_var.set("")
+        self._maj_total()
 
-    def validate_sale(self):
+    def _retirer(self):
+        lignes = list(self.arbre.get_children())
+        for iid in self.arbre.selection():
+            del self.panier[lignes.index(iid)]
+            lignes.remove(iid)
+            self.arbre.delete(iid)
+        self._maj_total()
+
+    def _total(self):
+        return round(sum(l['qte'] * l['prix'] for l in self.panier), 2)
+
+    def _maj_total(self):
+        self.lbl_total.config(text=f"{get_text('total_label').rstrip(':')}: {format_currency(self._total())}")
+
+    def _valider(self):
         if not self.panier:
-            messagebox.showwarning(get_text("warning"), get_text("cart_empty_warning"), parent=self)
+            avertir(self, get_text("cart_empty_warning"))
             return
-        
-        alertes = verifier_stock(self.panier)  # avant la vente ; la vente se fait quand même
-        success, message = self.partner_service.add_credit_sale(self.partner_info['id'], self.panier, self.controller.user_id)
-        if success:
-            if alertes:
-                avertir_stock(self, alertes)
-            else:
-                messagebox.showinfo(get_text("success"), message, parent=self)
-            self.on_ok(True)
+        cle = "confirm_purchase_message" if self.fournisseur else "confirm_delivery_message"
+        if not confirmer(self, get_text(cle).format(amount=format_currency(self._total()))):
+            return
+        if self.fournisseur:
+            ok, message = ExpenseService.record_supplier_credit_purchase(self.partenaire_id, self.panier, self.user_id)
+            alertes = []
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
-            
+            alertes = verifier_stock(self.panier)   # avant la vente ; la vente se fait quand même
+            ok, message = PartnerService.add_credit_sale(self.partenaire_id, self.panier, self.user_id)
+        if not ok:
+            erreur(self, message)
+            return
+        if alertes:
+            avertir_stock(self, alertes)
+        else:
+            succes(self, message)
+        self.on_ok(True)
+
 
 class RecordPaymentDialog(DynamicToplevel):
     def __init__(self, parent, controller, partenaire_id, partenaire_nom, solde_actuel):
@@ -185,20 +221,20 @@ class RecordPaymentDialog(DynamicToplevel):
         user_id = self.controller.user_id
         montant_str = self.montant_var.get()
         if not montant_str:
-            messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self)
+            erreur(self, get_text("invalid_amount_warning"))
             return
 
         try:
             montant = float(montant_str)
             if montant <= 0: raise ValueError
         except (ValueError, TypeError): 
-            messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self)
+            erreur(self, get_text("invalid_amount_warning"))
             return
         
         success, message = self.partner_service.record_payment(self.partenaire_id, montant, user_id)
 
         if success:
-            messagebox.showinfo(get_text("success"), message, parent=self)
+            succes(self, message)
             self.on_ok(True) # Succès
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            erreur(self, message)

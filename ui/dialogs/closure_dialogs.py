@@ -3,12 +3,13 @@
 
 import re
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from translations import get_text
 from ..components.base_toplevel import DynamicToplevel
 from utils import format_currency
 from database.db_manager import execute_query
 import theme
+from ui.components.messages import erreur
 
 class DemandeClotureWindow(DynamicToplevel):
     """Fenêtre pour choisir le type de clôture (service ou journée)."""
@@ -56,7 +57,7 @@ class InvendusWindow(DynamicToplevel):
                     resultat.append({'id': prod_id, 'nom': data['nom'], 'qte': qte_restante, 'cout_perte': qte_restante * (data['prix_achat'] or 0)})
             self.on_ok(resultat)
         except ValueError: 
-            messagebox.showerror(get_text("error"), get_text("invalid_quantity_warning"), parent=self)
+            erreur(self, get_text("invalid_quantity_warning"))
 
 class ComptageCaisseWindow(DynamicToplevel):
     """
@@ -96,7 +97,7 @@ class ComptageCaisseWindow(DynamicToplevel):
         # Seulement des chiffres, avec au plus 2 décimales (refuse "nan", "inf", "1e9", "-5"...)
         texte = "".join(self.montant_var.get().split()).replace(",", ".")
         if not re.fullmatch(r"\d+(\.\d{1,2})?", texte):
-            messagebox.showerror(get_text("error"), get_text("invalid_amount_warning"), parent=self)
+            erreur(self, get_text("invalid_amount_warning"))
             return
         self.on_ok(float(texte))
 

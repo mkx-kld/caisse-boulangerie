@@ -1,11 +1,11 @@
 # Fichier: ui/admin_panels/activites_panel.py (Version avec logique financière corrigée)
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from datetime import datetime, date
 
 from database.db_manager import execute_query
-from ui.components.input_popups import CalendarPopup
+from ui.components.input_popups import CalendarPopup, demander
 from translations import get_text
 from utils import format_currency
 import theme
@@ -51,11 +51,7 @@ class ActivitesPanel(tk.Frame):
         report_frame = tk.LabelFrame(self, text=f" {get_text('activity_report_title')} ", font=("Cairo", 18, "bold"), bg="white", fg=theme.BARRE, bd=2, relief="groove", padx=10, pady=10)
         report_frame.grid(row=2, column=0, sticky="nsew", padx=25, pady=(5,15))
         report_frame.rowconfigure(0, weight=1); report_frame.columnconfigure(0, weight=1)
-        style = ttk.Style(self)
-        style.configure("Activity.Treeview", font=("Cairo", 14), rowheight=35)
-        style.configure("Activity.Treeview.Heading", font=("Cairo", 16, "bold"))
-        style.map('Activity.Treeview', background=[('selected', theme.BLEU)])
-        self.tree_activites = ttk.Treeview(report_frame, columns=("partner", "user", "type", "amount", "date", "description"), show="headings", style="Activity.Treeview")
+        self.tree_activites = ttk.Treeview(report_frame, columns=("partner", "user", "type", "amount", "date", "description"), show="headings")
         self.tree_activites.heading("description", text=get_text("col_description"), anchor="e"); self.tree_activites.column("description", anchor="e", width=400)
         self.tree_activites.heading("date", text=get_text("col_date"), anchor="center"); self.tree_activites.column("date", anchor="center", width=180)
         self.tree_activites.heading("amount", text=get_text("col_amount"), anchor="e"); self.tree_activites.column("amount", anchor="e", width=150)
@@ -146,9 +142,7 @@ class ActivitesPanel(tk.Frame):
         self.net_balance_var.set(f"{get_text('net_balance_label')}: {format_currency(total_income + total_expenses)}")
 
     def open_calendar(self, date_var):
-        new_date = CalendarPopup(self, initial_value=date_var.get()).show()
-        if new_date:
-            date_var.set(new_date)
+        if demander(self, CalendarPopup, date_var):
             self.charger_donnees()
 
     def reinitialiser_filtres(self):

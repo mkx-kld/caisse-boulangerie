@@ -3,16 +3,17 @@
 
 import os
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 
 from translations import get_text
 from services.settings_service import get_fonds_de_caisse, set_fonds_de_caisse
 from ..components.base_toplevel import DynamicToplevel
-from ..components.input_popups import CalculatorPopup
+from ..components.input_popups import CalculatorPopup, demander
 from services.backup_service import sauvegarder, lister_sauvegardes
 from .user_dialogs import UtilisateursWindow, ChangerMotDePasseWindow
 import theme
 from utils import nombre_simple
+from ui.components.messages import erreur, succes
 
 
 class ParametresWindow(DynamicToplevel):
@@ -69,19 +70,17 @@ class ParametresWindow(DynamicToplevel):
     def _sauvegarder(self):
         chemin = sauvegarder("manuel")
         if chemin:
-            messagebox.showinfo(get_text("success"), get_text("backup_done").format(path=chemin), parent=self)
+            succes(self, get_text("backup_done").format(path=chemin))
         else:
-            messagebox.showerror(get_text("error"), get_text("backup_failed_warning"), parent=self)
+            erreur(self, get_text("backup_failed_warning"))
         self._maj_derniere_sauvegarde()
 
     def _calculatrice(self):
-        valeur = CalculatorPopup(self, initial_value=self.fonds_var.get()).show()
-        if valeur is not None:
-            self.fonds_var.set(valeur)
+        demander(self, CalculatorPopup, self.fonds_var)
 
     def _enregistrer(self):
         ok, message = set_fonds_de_caisse("".join(self.fonds_var.get().split()).replace(",", "."))
         if ok:
-            messagebox.showinfo(get_text("success"), get_text("settings_saved"), parent=self)
+            succes(self, get_text("settings_saved"))
         else:
-            messagebox.showerror(get_text("error"), message, parent=self)
+            erreur(self, message)

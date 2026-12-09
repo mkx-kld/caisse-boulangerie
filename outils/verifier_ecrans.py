@@ -86,11 +86,11 @@ for o in ("fournisseur", "salaire", "autre"):
 from ui.dialogs.stock_dialogs import TransformationStockWindow
 from ui.dialogs.product_dialogs import GestionCategoriesWindow
 from ui.dialogs.employee_dialogs import EmployeDetailsWindow
-from ui.dialogs.partner_dialogs import VenteCreditWindow, GererTarifsPartenaireWindow
+from ui.dialogs.partner_dialogs import GererTarifsPartenaireWindow
 from ui.dialogs.settings_dialog import ParametresWindow
 from ui.dialogs.user_dialogs import UtilisateursWindow, ChangerMotDePasseWindow, NouvelUtilisateurWindow
 from ui.dialogs.closure_dialogs import ComptageCaisseWindow, InvendusWindow, DemandeClotureWindow, RapportClotureWindow
-from ui.dialogs.credit_dialogs import RecordPaymentDialog, AddSaleToCreditDialog, CreateOrEditPrivateClientDialog
+from ui.dialogs.credit_dialogs import RecordPaymentDialog, PanierPartenaireWindow, CreateOrEditPrivateClientDialog
 from ui.dialogs.notifications_dialog import NotificationsWindow
 from ui.components.input_popups import CalculatorPopup, KeyboardPopup, CalendarPopup
 rapport = {'titre_rapport': 'x', 'nom_vendeur': 'admin', 'date': '2026-12-09', 'heure': '20:00', 'fonds_de_caisse': 5000,
@@ -100,7 +100,8 @@ fabriques = {
  "TransformationStock": lambda: TransformationStockWindow(a.frames["stock"]),
  "Categories": lambda: GestionCategoriesWindow(a.frames["produits"]),
  "EmployeDetails": lambda: EmployeDetailsWindow(a.frames["employes"], 1),
- "VenteCredit": lambda: VenteCreditWindow(a.frames["partenaires"], {'id': 1, 'nom': 'فندق الأوراس', 'type': 'client_pro'}),
+ "PanierClient": lambda: PanierPartenaireWindow(a.frames["partenaires"], 1, 1),
+ "PanierFournisseur": lambda: PanierPartenaireWindow(a.frames["partenaires"], 1, 3),
  "Tarifs": lambda: GererTarifsPartenaireWindow(a.frames["partenaires"], 1, 'فندق الأوراس', 'client_pro'),
  "Parametres": lambda: ParametresWindow(a),
  "Utilisateurs": lambda: UtilisateursWindow(a, 1),
@@ -111,7 +112,7 @@ fabriques = {
  "DemandeCloture": lambda: DemandeClotureWindow(v),
  "Rapport": lambda: RapportClotureWindow(v, rapport),
  "Paiement": lambda: RecordPaymentDialog(cr, app, 1, 'فندق الأوراس', 1000),
- "VenteADette": lambda: AddSaleToCreditDialog(cr, app, {'id': 1, 'nom': 'فندق الأوراس'}),
+ "PanierVoisin": lambda: PanierPartenaireWindow(cr, 1, 2),
  "ClientPrive": lambda: CreateOrEditPrivateClientDialog(cr),
  "Notifications": lambda: NotificationsWindow(app, [{'type': 'expiree', 'titre': 'شهادة منتهية', 'nom': 'علي', 'details': 'منذ 2020'}]),
  "Calculatrice": lambda: CalculatorPopup(a),

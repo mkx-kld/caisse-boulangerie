@@ -198,6 +198,22 @@ class TestAchats(BaseTest):
         self.assertEqual(self.sql("SELECT SUM(montant) FROM transactions")[0][0][0], -150)
 
 
+class TestAchatFournisseurPanier(BaseTest):
+    def test_achat_a_credit_plusieurs_produits(self):
+        self.sql("INSERT INTO produits (id, nom, prix, prix_achat, stock, type) VALUES (1, 'فرينة', 60, 50, 10, 'consommation')")
+        self.sql("INSERT INTO produits (id, nom, prix, prix_achat, stock, type) VALUES (2, 'سكر', 100, 90, 0, 'consommation')")
+        self.sql("INSERT INTO partenaires (id, nom, type_partenaire, solde_credit) VALUES (1, 'مطاحن', 'fournisseur', 0)")
+        ok, _ = ExpenseService.record_supplier_credit_purchase(1, [{'id': 1, 'qte': 100, 'prix': 55}, {'id': 2, 'qte': 10, 'prix': 95}], 1)
+        self.assertTrue(ok)
+        self.assertEqual(self.sql("SELECT stock, prix_achat FROM produits ORDER BY id")[0], [(110, 55), (10, 95)])
+        self.assertEqual(self.sql("SELECT solde_credit FROM partenaires")[0][0][0], -(5500 + 950))   # on lui doit
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM transactions")[0][0][0], 0)                 # pas d'argent sorti
+
+    def test_panier_vide_refuse(self):
+        ok, _ = ExpenseService.record_supplier_credit_purchase(1, [], 1)
+        self.assertFalse(ok)
+
+
 class TestAchatVendeur(BaseTest):
     def test_achat_comptant_chez_un_fournisseur(self):
         farine = self.produit("Farine", type_='consommation')

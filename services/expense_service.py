@@ -8,6 +8,17 @@ from translations import get_text
 from database.db_manager import execute_query, transaction
 from utils import nombre_simple, libelle_operation
 
+def _entree_stock(cur, produit_id, quantite, prix_unitaire, user_id, fournisseur_id):
+    """Une ligne d'achat : entrée en stock + nouveau prix d'achat. Renvoie le coût de la ligne."""
+    cout = round(quantite * prix_unitaire, 2)
+    cur.execute(
+        "INSERT INTO stock_entries (produit_id, quantite_ajoutee, prix_achat_unitaire, cout_total, date_ajout, user_id, "
+        "partenaire_id) VALUES (?, ?, ?, ?, datetime('now', 'localtime'), ?, ?)",
+        (produit_id, quantite, prix_unitaire, cout, user_id, fournisseur_id))
+    cur.execute("UPDATE produits SET stock = stock + ?, prix_achat = ? WHERE id = ?", (quantite, prix_unitaire, produit_id))
+    return cout
+
+
 class ExpenseService:
 
     @staticmethod
@@ -61,14 +72,9 @@ class ExpenseService:
         if quantite <= 0 or prix_unitaire < 0:
             return False, get_text("invalid_qty_or_price")
 
-        cout_total = round(quantite * prix_unitaire, 2)
         try:
             with transaction() as cur:
-                cur.execute(
-                    "INSERT INTO stock_entries (produit_id, quantite_ajoutee, prix_achat_unitaire, cout_total, date_ajout, user_id, partenaire_id) VALUES (?, ?, ?, ?, datetime('now', 'localtime'), ?, ?)",
-                    (produit_id, quantite, prix_unitaire, cout_total, user_id, fournisseur_id)
-                )
-                cur.execute("UPDATE produits SET stock = stock + ?, prix_achat = ? WHERE id = ?", (quantite, prix_unitaire, produit_id))
+                cout_total = _entree_stock(cur, produit_id, quantite, prix_unitaire, user_id, fournisseur_id)
 
                 if paye_comptant and not fournisseur_id:
                     # Achat comptant sans fournisseur (ex: au marché) : simple sortie d'argent
@@ -90,6 +96,28 @@ class ExpenseService:
                     )
                 else:
                     cur.execute("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (cout_total, fournisseur_id))
+            return True, get_text("purchase_saved")
+        except sqlite3.Error:
+            traceback.print_exc()
+            return False, get_text("save_error")
+
+    @staticmethod
+    def record_supplier_credit_purchase(fournisseur_id, panier, user_id):
+        """
+        Achat de plusieurs produits à CRÉDIT chez un fournisseur (panier : [{'id', 'qte', 'prix'}]) :
+        le stock monte, la dette envers le fournisseur augmente, aucun argent ne sort de la caisse.
+        Tout ou rien.
+        """
+        if not fournisseur_id:
+            return False, get_text("purchase_need_supplier")
+        if not panier:
+            return False, get_text("cart_empty_warning")
+        if any(l['qte'] <= 0 or l['prix'] < 0 for l in panier):
+            return False, get_text("invalid_qty_or_price")
+        try:
+            with transaction() as cur:
+                total = sum(_entree_stock(cur, l['id'], l['qte'], l['prix'], user_id, fournisseur_id) for l in panier)
+                cur.execute("UPDATE partenaires SET solde_credit = solde_credit - ? WHERE id = ?", (round(total, 2), fournisseur_id))
             return True, get_text("purchase_saved")
         except sqlite3.Error:
             traceback.print_exc()

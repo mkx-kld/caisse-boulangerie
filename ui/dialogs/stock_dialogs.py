@@ -2,12 +2,13 @@
 # Rôle: Fenêtres liées au stock (transformation d'un produit en un autre).
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from datetime import datetime
 from database.db_manager import execute_query
 from ..components.base_toplevel import DynamicToplevel
-from ..components.input_popups import CalculatorPopup
+from ..components.input_popups import CalculatorPopup, demander
 import theme
+from ui.components.messages import avertir, confirmer, erreur, succes
 
 
 class TransformationStockWindow(DynamicToplevel):
@@ -47,7 +48,7 @@ class TransformationStockWindow(DynamicToplevel):
         self.qte_var = tk.StringVar()
         qte_entry = tk.Entry(qte_frame, textvariable=self.qte_var, font=("Cairo", 14), justify="center", relief="solid", bd=1)
         qte_entry.grid(row=0, column=0, sticky="ew")
-        tk.Button(qte_frame, text="✏️", font=("Cairo", 12), command=lambda: self.open_popup(CalculatorPopup, self.qte_var)).grid(row=0, column=1, padx=(5,0))
+        tk.Button(qte_frame, text="✏️", font=("Cairo", 12), command=lambda: demander(self, CalculatorPopup, self.qte_var)).grid(row=0, column=1, padx=(5,0))
 
         # Produit Destination
         tk.Label(form_frame, text="إلى المنتج (الوجهة):", font=("Cairo", 16), bg=theme.FOND).grid(row=2, column=2, padx=10, pady=10, sticky="e")
@@ -60,11 +61,6 @@ class TransformationStockWindow(DynamicToplevel):
         
         self.center_window()
 
-    def open_popup(self, popup_class, target_var):
-        new_value = popup_class(self, initial_value=target_var.get()).show()
-        if new_value is not None and new_value.isdigit():
-            target_var.set(new_value)
-
     def valider(self):
         source_name = self.source_var.get()
         dest_name = self.dest_var.get()
@@ -72,18 +68,18 @@ class TransformationStockWindow(DynamicToplevel):
 
         # --- Validation des entrées ---
         if not all([source_name, dest_name, qte_str]):
-            messagebox.showwarning("حقول فارغة", "الرجاء ملء جميع الحقول.", parent=self)
+            avertir(self, "الرجاء ملء جميع الحقول.", "حقول فارغة")
             return
         
         if source_name == dest_name:
-            messagebox.showerror("خطأ", "لا يمكن تحويل المنتج إلى نفسه.", parent=self)
+            erreur(self, "لا يمكن تحويل المنتج إلى نفسه.")
             return
 
         try:
             quantite = int(qte_str)
             if quantite <= 0: raise ValueError
         except ValueError:
-            messagebox.showerror("خطأ", "الرجاء إدخال كمية صحيحة (رقم أكبر من صفر).", parent=self)
+            erreur(self, "الرجاء إدخال كمية صحيحة (رقم أكبر من صفر).")
             return
 
         source_id = self.stock_products_map.get(source_name)
@@ -92,11 +88,11 @@ class TransformationStockWindow(DynamicToplevel):
         # --- Vérification du stock disponible ---
         current_stock_res = execute_query("SELECT stock FROM produits WHERE id = ?", (source_id,), fetch='one')
         if not current_stock_res or current_stock_res[0] < quantite:
-            messagebox.showerror("مخزون غير كاف", f"المخزون الحالي لـ '{source_name}' غير كافٍ للتحويل.", parent=self)
+            erreur(self, f"المخزون الحالي لـ '{source_name}' غير كافٍ للتحويل.", "مخزون غير كاف")
             return
 
         # --- Exécution des requêtes ---
-        if messagebox.askyesno("تأكيد التحويل", f"هل أنت متأكد من تحويل {quantite} من '{source_name}' إلى '{dest_name}'؟", parent=self):
+        if confirmer(self, f"هل أنت متأكد من تحويل {quantite} من '{source_name}' إلى '{dest_name}'؟", "تأكيد التحويل"):
             # 1. Soustraire du stock source
             execute_query("UPDATE produits SET stock = stock - ? WHERE id = ?", (quantite, source_id))
             
@@ -111,6 +107,6 @@ class TransformationStockWindow(DynamicToplevel):
                 (source_id, dest_id, quantite, date_trans, user_id)
             )
 
-            messagebox.showinfo("نجاح", "تم التحويل بنجاح.", parent=self)
+            succes(self, "تم التحويل بنجاح.")
             self.parent.charger_donnees_page() # Rafraîchir le panneau parent
             self.destroy()

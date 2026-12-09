@@ -142,7 +142,7 @@ if __name__ == "__main__":
         # Étape cruciale : initialise la base de données au tout premier lancement
         init_db()
         sauvegarde_au_demarrage()   # une copie de la base par jour, au lancement
-    except Exception as e:
+    except Exception:
         # En cas d'échec, affiche l'erreur et arrête l'application
         print("Erreur fatale lors de l'initialisation de la base de données.")
         traceback.print_exc()

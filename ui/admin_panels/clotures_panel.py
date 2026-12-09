@@ -8,7 +8,7 @@ from datetime import date
 from translations import get_text
 from utils import format_currency
 from services.closure_service import lister_clotures, resumer_clotures, lister_vendeurs
-from ui.components.input_popups import CalendarPopup
+from ui.components.input_popups import CalendarPopup, demander
 from ui.dialogs.closure_dialogs import RapportClotureWindow
 import theme
 
@@ -62,12 +62,9 @@ class CloturesPanel(tk.Frame):
         cadre.grid(row=2, column=0, sticky="nsew", padx=25, pady=5)
         cadre.rowconfigure(0, weight=1); cadre.columnconfigure(0, weight=1)
 
-        style = ttk.Style(self)
-        style.configure("Clotures.Treeview", font=("Cairo", 14), rowheight=36)
-        style.configure("Clotures.Treeview.Heading", font=("Cairo", 15, "bold"))
 
         colonnes = ("ecart", "compte", "attendu", "vendeur", "type", "date")
-        self.tree = ttk.Treeview(cadre, columns=colonnes, show="headings", style="Clotures.Treeview")
+        self.tree = ttk.Treeview(cadre, columns=colonnes, show="headings")
         entetes = {
             "date": (get_text("col_date"), 170), "type": (get_text("col_type"), 150),
             "vendeur": (get_text("user_col"), 140), "attendu": (get_text("col_expected"), 160),
@@ -130,9 +127,7 @@ class CloturesPanel(tk.Frame):
         self.trop_var.set(f"{get_text('total_extra')}: +{format_currency(resume['total_trop'])}")
 
     def _calendrier(self, var):
-        nouvelle = CalendarPopup(self, initial_value=var.get()).show()
-        if nouvelle:
-            var.set(nouvelle)
+        if demander(self, CalendarPopup, var):
             self.charger_donnees(recharger_vendeurs=False)
 
     def _ouvrir_detail(self, event=None):

@@ -2,16 +2,16 @@
 # Version 4.1 - Entièrement traduite via get_text
 
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-import os
-from PIL import Image, ImageTk, ImageOps
+from tkinter import ttk
 
 from database.db_manager import execute_query
 from ui.dialogs.product_dialogs import GestionCategoriesWindow
-from ui.components.input_popups import CalculatorPopup, KeyboardPopup
+from ui.components.input_popups import CalculatorPopup, KeyboardPopup, demander
 from translations import get_text
 import theme
 from utils import format_currency, nombre_simple
+from ui.components.messages import avertir, confirmer, erreur, succes
+from ui.components.icones import afficher_photo, choisir_photo
 
 class ProduitsPanel(tk.Frame):
     def __init__(self, parent, controller):
@@ -29,13 +29,6 @@ class ProduitsPanel(tk.Frame):
         self.mode_gestion_map = {get_text("stock_mode_permanent"): "permanent", get_text("stock_mode_daily"): "quotidien"}
         self.mode_gestion_reverse_map = {v: k for k, v in self.mode_gestion_map.items()}
         
-        style = ttk.Style(self)
-        style.configure("TEntry", font=("Cairo", 14), padding=5)
-        style.configure("TCombobox", font=("Cairo", 14), padding=5)
-        self.option_add('*TCombobox*Listbox.font', ('Cairo', 14))
-        style.configure("Treeview", font=("Cairo", 14), rowheight=35)
-        style.configure("Treeview.Heading", font=("Cairo", 16, "bold"))
-        style.map('Treeview', background=[('selected', theme.BLEU)])
         
         self.creer_widgets()
         self.charger_donnees_initiales()
@@ -57,11 +50,11 @@ class ProduitsPanel(tk.Frame):
         photo_frame.grid(row=0, column=1, sticky="ns", padx=(10, 0))
         self.photo_label = tk.Label(photo_frame, text=get_text("no_photo"), font=(theme.POLICE, 13), bg=theme.FOND, width=18, height=6)
         self.photo_label.pack(padx=10, pady=10)
-        tk.Button(photo_frame, text=get_text("choose_photo"), font=("Cairo", 14, "bold"), command=self.choisir_photo).pack(padx=10, pady=(0, 10), fill="x")
+        tk.Button(photo_frame, text=get_text("choose_photo"), font=("Cairo", 14, "bold"), command=self._choisir_photo).pack(padx=10, pady=(0, 10), fill="x")
 
         button_frame = tk.Frame(self, bg=theme.FOND)
         button_frame.pack(pady=8)
-        btn_config = {'font': ("Cairo", 14, "bold"), 'fg': 'white', 'relief': 'flat', 'width': 15, 'pady': 8}
+        btn_config = {'font': ("Cairo", 14, "bold"), 'fg': 'white', 'relief': 'flat', 'padx': 22, 'pady': 8, 'cursor': 'hand2'}
         tk.Button(button_frame, text=get_text("clear_fields_button"), bg=theme.GRIS, **btn_config, command=self.vider_champs).pack(side="right", padx=10)
         tk.Button(button_frame, text=get_text("delete_selected_button"), bg=theme.ROUGE, **btn_config, command=self.supprimer_produit).pack(side="right", padx=10)
         tk.Button(button_frame, text=get_text("edit_selected_button"), bg=theme.BLEU, **btn_config, command=self.modifier_produit).pack(side="right", padx=10)
@@ -110,7 +103,7 @@ class ProduitsPanel(tk.Frame):
 
         def crayon(cadre, popup, var):
             return tk.Button(cadre, text="✏️", font=font_entry, relief="flat", bg=theme.FOND, cursor="hand2",
-                             command=lambda: self.open_popup(popup, var))
+                             command=lambda: demander(self, popup, var))
 
         # Colonne de droite : nom, prix de vente, catégorie, type
         champ(droite, 0, get_text("product_name"), ttk.Entry(droite, textvariable=self.nom_var, font=font_entry, justify="right"),
@@ -147,6 +140,12 @@ class ProduitsPanel(tk.Frame):
         tk.Label(recette_frame, text=get_text("quantity_used").strip().rstrip(":"), font=font_label, bg="white").grid(row=0, column=2, padx=5, sticky="e")
         ttk.Entry(recette_frame, textvariable=self.qte_ingredient_var, font=font_entry, justify="right").grid(row=0, column=1, sticky="ew")
         crayon(recette_frame, CalculatorPopup, self.qte_ingredient_var).grid(row=0, column=0, padx=(0, 4))
+
+    def _choisir_photo(self):
+        chemin = choisir_photo(self)
+        if chemin:
+            self.photo_path = chemin
+            afficher_photo(self.photo_label, chemin)
 
     def charger_donnees_initiales(self):
         self.charger_categories()
@@ -209,7 +208,7 @@ class ProduitsPanel(tk.Frame):
             self.ingredient_var.set("(لا يوجد)")
             self.qte_ingredient_var.set("")
         
-        self.afficher_photo()
+        afficher_photo(self.photo_label, self.photo_path)
 
     def _get_form_data(self):
         data = {}
@@ -240,7 +239,7 @@ class ProduitsPanel(tk.Frame):
         else:
             produit_id = resultat
         if not produit_id:
-            messagebox.showerror(get_text("error"), "Impossible de sauvegarder le produit.", parent=self)
+            erreur(self, "Impossible de sauvegarder le produit.")
             return False
         execute_query("DELETE FROM produit_composition WHERE produit_final_id = ?", (produit_id,))
         data = self._get_form_data()
@@ -253,26 +252,26 @@ class ProduitsPanel(tk.Frame):
                     qte_float = float(ing_qte)
                     execute_query("INSERT INTO produit_composition (produit_final_id, ingredient_id, quantite_ingredient) VALUES (?, ?, ?)", (produit_id, ing_id, qte_float))
                 except ValueError:
-                    messagebox.showwarning(get_text("warning"), get_text("invalid_ingredient_quantity_warning"), parent=self)
+                    avertir(self, get_text("invalid_ingredient_quantity_warning"))
         return True
 
     def ajouter_produit(self):
         data = self._get_form_data()
-        if not data['nom']: messagebox.showwarning(get_text("warning"), get_text("name_required_warning"), parent=self); return
+        if not data['nom']: avertir(self, get_text("name_required_warning")); return
         query = "INSERT INTO produits (nom, prix, prix_achat, categorie_id, origine, type, mode_gestion, photo_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path)
         if not self._save_product(query, params): return
-        messagebox.showinfo(get_text("success"), get_text("product_added_success"), parent=self)
+        succes(self, get_text("product_added_success"))
         self.charger_donnees_initiales()
 
     def modifier_produit(self):
-        if not self.selected_produit_id: messagebox.showwarning(get_text("warning"), get_text("select_product_to_edit_warning"), parent=self); return
+        if not self.selected_produit_id: avertir(self, get_text("select_product_to_edit_warning")); return
         data = self._get_form_data()
-        if not data['nom']: messagebox.showwarning(get_text("warning"), get_text("name_required_warning"), parent=self); return
+        if not data['nom']: avertir(self, get_text("name_required_warning")); return
         query = "UPDATE produits SET nom=?, prix=?, prix_achat=?, categorie_id=?, origine=?, type=?, mode_gestion=?, photo_path=? WHERE id=?"
         params = (data['nom'], data['prix_vente'], data['prix_achat'], data['categorie_id'], data['origine_db'], data['type_db'], data['mode_gestion_db'], self.photo_path, self.selected_produit_id)
         if not self._save_product(query, params): return
-        messagebox.showinfo(get_text("success"), get_text("product_edited_success"), parent=self)
+        succes(self, get_text("product_edited_success"))
         self.charger_donnees_initiales()
 
     def vider_champs(self, keep_selection=False):
@@ -285,36 +284,17 @@ class ProduitsPanel(tk.Frame):
         self.categorie_var.set(""); self.type_var.set(""); self.origine_var.set("")
         self.mode_gestion_var.set(""); self.ingredient_var.set("(لا يوجد)"); self.qte_ingredient_var.set("")
         
-        self.vider_apercu_photo()
+        afficher_photo(self.photo_label, None)
 
     # --- Fonctions utilitaires (inchangées) ---
-    def open_popup(self, popup_class, target_var):
-        new_value = popup_class(self, initial_value=target_var.get()).show()
-        if new_value is not None: target_var.set(new_value)
 
     def supprimer_produit(self):
-        if not self.selected_produit_id: messagebox.showwarning(get_text("warning"), get_text("select_product_to_delete_warning"), parent=self); return
-        if messagebox.askyesno(get_text("confirm_delete_title"), get_text("product_delete_confirm"), parent=self):
+        if not self.selected_produit_id: avertir(self, get_text("select_product_to_delete_warning")); return
+        if confirmer(self, get_text("product_delete_confirm"), get_text("confirm_delete_title")):
             execute_query("DELETE FROM produits WHERE id=?", (self.selected_produit_id,))
-            messagebox.showinfo(get_text("success"), get_text("product_deleted_success"), parent=self)
+            succes(self, get_text("product_deleted_success"))
             self.charger_donnees_initiales()
 
-    def choisir_photo(self):
-        filepath = filedialog.askopenfilename(filetypes=[("Images", "*.png *.jpg *.jpeg")])
-        if filepath: self.photo_path = filepath; self.afficher_photo()
-
-    def afficher_photo(self):
-        if self.photo_path and os.path.exists(self.photo_path):
-            try:
-                img = Image.open(self.photo_path); img = ImageOps.exif_transpose(img); img.thumbnail((170, 170))
-                photo = ImageTk.PhotoImage(img)
-                self.photo_label.config(image=photo, text=""); self.photo_label.image = photo
-            except Exception: self.vider_apercu_photo()
-        else: self.vider_apercu_photo()
-
-    def vider_apercu_photo(self):
-        self.photo_label.config(image="", text="لا توجد صورة"); self.photo_label.image = None
-    
     def ouvrir_gestion_categories(self):
         GestionCategoriesWindow(self)
 

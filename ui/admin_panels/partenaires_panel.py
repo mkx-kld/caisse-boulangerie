@@ -2,16 +2,17 @@
 # Version avec imports mis à jour
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from datetime import datetime
 from translations import get_text
 from database.db_manager import execute_query
 from utils import format_currency
-from ..components.input_popups import CalculatorPopup, KeyboardPopup
+from ..components.input_popups import CalculatorPopup, KeyboardPopup, demander
 
-from ..dialogs.credit_dialogs import RecordPaymentDialog
-from ..dialogs.partner_dialogs import VenteCreditWindow, GererTarifsPartenaireWindow
+from ..dialogs.credit_dialogs import RecordPaymentDialog, PanierPartenaireWindow
+from ..dialogs.partner_dialogs import GererTarifsPartenaireWindow
 import theme
+from ui.components.messages import avertir, confirmer, erreur, succes
 
 class PartenairesPanel(tk.Frame):
     def __init__(self, parent, controller):
@@ -73,11 +74,8 @@ class PartenairesPanel(tk.Frame):
         hist_frame.grid(row=2, column=0, sticky="nsew")
         hist_frame.rowconfigure(0, weight=1); hist_frame.columnconfigure(0, weight=1)
         
-        style = ttk.Style(self)
-        style.configure("Details.Treeview", font=("Cairo", 14), rowheight=35)
-        style.configure("Details.Treeview.Heading", font=("Cairo", 16, "bold"))
         
-        self.history_tree = ttk.Treeview(hist_frame, columns=("desc", "amount", "type", "date"), show="headings", style="Details.Treeview")
+        self.history_tree = ttk.Treeview(hist_frame, columns=("desc", "amount", "type", "date"), show="headings")
         self.history_tree.heading("date", text=get_text("col_date"), anchor="e"); self.history_tree.column("date", anchor="e", width=180)
         self.history_tree.heading("type", text=get_text("col_type"), anchor="center"); self.history_tree.column("type", anchor="center", width=120)
         self.history_tree.heading("amount", text=get_text("col_amount"), anchor="e"); self.history_tree.column("amount", anchor="e", width=150)
@@ -96,11 +94,7 @@ class PartenairesPanel(tk.Frame):
         liste_container = tk.Frame(right_frame, bg="white")
         liste_container.grid(row=1, column=0, sticky="nsew", pady=(10,0))
         liste_container.rowconfigure(0, weight=1); liste_container.columnconfigure(0, weight=1)
-        style = ttk.Style(self)
-        style.configure("Partenaires.Treeview", font=("Cairo", 14), rowheight=40)
-        style.configure("Partenaires.Treeview.Heading", font=("Cairo", 16, "bold"))
-        style.map('Partenaires.Treeview', foreground=[('selected', 'white')], background=[('selected', theme.BLEU)])
-        self.partners_tree = ttk.Treeview(liste_container, columns=("solde", "type", "nom"), show="headings", style="Partenaires.Treeview")
+        self.partners_tree = ttk.Treeview(liste_container, columns=("solde", "type", "nom"), show="headings")
         self.partners_tree.heading("nom", text=get_text("partner_list_col_name"), anchor="e"); self.partners_tree.column("nom", anchor="e")
         self.partners_tree.heading("type", text=get_text("partner_list_col_type"), anchor="center"); self.partners_tree.column("type", anchor="center", width=150)
         self.partners_tree.heading("solde", text=get_text("partner_list_col_balance"), anchor="center"); self.partners_tree.column("solde", anchor="center", width=150)
@@ -212,15 +206,9 @@ class PartenairesPanel(tk.Frame):
 
     def open_credit_sale(self):
         if not self.selected_partenaire_data: return
-        partenaire = {
-            'id': self.selected_partenaire_data[0],
-            'nom': self.selected_partenaire_data[1],
-            'type': self.selected_partenaire_data[3]
-        }
-        def on_success():
+        if PanierPartenaireWindow(self, self.main_controller.user_id, self.selected_partenaire_data[0]).show():
             self.charger_partenaires()
             self.on_partner_select()
-        VenteCreditWindow(self, partenaire, on_success=on_success)
     
     def open_payment_window(self):
         if not self.selected_partenaire_data: return
@@ -265,36 +253,33 @@ class PartenairesPanel(tk.Frame):
         var = tk.StringVar()
         entry = tk.Entry(parent, textvariable=var, font=("Cairo", 14), justify="right", width=20, relief="solid", bd=1)
         entry.grid(row=row, column=0, padx=5, pady=8)
-        btn_cmd = lambda v=var: self.open_popup(KeyboardPopup if popup_type == 'keyboard' else CalculatorPopup, v)
+        btn_cmd = lambda v=var: demander(self, KeyboardPopup if popup_type == 'keyboard' else CalculatorPopup, v)
         tk.Button(parent, text="✏️", font=("Cairo", 14), command=btn_cmd).grid(row=row, column=2, padx=(5,0))
         return var
 
-    def open_popup(self, popup_class, target_var):
-        new_value = popup_class(self, initial_value=target_var.get()).show()
-        if new_value is not None: target_var.set(new_value)
 
     def ajouter_partenaire(self):
         nom = self.nom_var.get(); tel = self.tel_var.get(); type_text = self.type_var.get(); mode_text = self.paiement_var.get()
-        if not nom or not type_text: messagebox.showerror(get_text("error"), get_text("partner_name_type_required"), parent=self); return
-        if execute_query("SELECT id FROM partenaires WHERE nom = ?", (nom,), fetch='one'): messagebox.showerror(get_text("error"), get_text("partner_name_exists"), parent=self); return
+        if not nom or not type_text: erreur(self, get_text("partner_name_type_required")); return
+        if execute_query("SELECT id FROM partenaires WHERE nom = ?", (nom,), fetch='one'): erreur(self, get_text("partner_name_exists")); return
         query = "INSERT INTO partenaires (nom, telephone, type_partenaire, mode_paiement) VALUES (?, ?, ?, ?)"
         execute_query(query, (nom, tel, self.type_map[type_text], self.paiement_map[mode_text]))
-        messagebox.showinfo(get_text("success"), get_text("partner_added_success"), parent=self)
+        succes(self, get_text("partner_added_success"))
         self.charger_partenaires(); self.vider_champs()
 
     def modifier_partenaire(self):
-        if not self.selected_partenaire_id: messagebox.showwarning(get_text("warning"), get_text("select_partner_warning"), parent=self); return
+        if not self.selected_partenaire_id: avertir(self, get_text("select_partner_warning")); return
         nom = self.nom_var.get(); tel = self.tel_var.get(); type_text = self.type_var.get(); mode_text = self.paiement_var.get()
-        if not nom or not type_text: messagebox.showerror(get_text("error"), get_text("partner_name_type_required"), parent=self); return
-        if execute_query("SELECT id FROM partenaires WHERE nom = ? AND id != ?", (nom, self.selected_partenaire_id), fetch='one'): messagebox.showerror(get_text("error"), get_text("other_partner_name_exists"), parent=self); return
+        if not nom or not type_text: erreur(self, get_text("partner_name_type_required")); return
+        if execute_query("SELECT id FROM partenaires WHERE nom = ? AND id != ?", (nom, self.selected_partenaire_id), fetch='one'): erreur(self, get_text("other_partner_name_exists")); return
         query = "UPDATE partenaires SET nom=?, telephone=?, type_partenaire=?, mode_paiement=? WHERE id=?"
         execute_query(query, (nom, tel, self.type_map[type_text], self.paiement_map[mode_text], self.selected_partenaire_id))
-        messagebox.showinfo(get_text("success"), get_text("partner_edited_success"), parent=self)
+        succes(self, get_text("partner_edited_success"))
         self.charger_partenaires(); self.vider_champs()
         
     def supprimer_partenaire(self):
-        if not self.selected_partenaire_id: messagebox.showwarning(get_text("warning"), get_text("select_partner_warning"), parent=self); return
-        if not messagebox.askyesno(get_text("confirm_delete_title"), get_text("delete_partner_confirm"), parent=self): return
+        if not self.selected_partenaire_id: avertir(self, get_text("select_partner_warning")); return
+        if not confirmer(self, get_text("delete_partner_confirm"), get_text("confirm_delete_title")): return
         execute_query("DELETE FROM partenaires WHERE id=?", (self.selected_partenaire_id,))
-        messagebox.showinfo(get_text("success"), get_text("partner_deleted_success"), parent=self)
+        succes(self, get_text("partner_deleted_success"))
         self.charger_partenaires(); self.vider_champs()

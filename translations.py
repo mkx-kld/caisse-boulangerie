@@ -489,6 +489,12 @@ TEXTS = {
         "col_quantity_popup": "الكمية",
         "col_price_popup": "السعر",
         "col_total_popup": "المجموع",
+        "supplier_purchase_title": "تسجيل شراء من {nom}",
+        "add_product_to_purchase": "إضافة منتج للشراء",
+        "purchase_list": "قائمة المشتريات",
+        "confirm_supplier_credit_button": "✔️ تأكيد الشراء وتسجيل الدين",
+        "confirm_purchase_message": "هل أنت متأكد من تسجيل شراء بمبلغ {amount}؟\nسيتم إضافة هذا المبلغ إلى دين المورد.",
+        "remove_line_button": "حذف السطر",
 
         # --- NOUVEAU : Textes pour le panneau de l'historique journalier ---
         "daily_credit_history_title": "سجل الديون لليوم",

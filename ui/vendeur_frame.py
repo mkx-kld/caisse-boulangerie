@@ -2,7 +2,6 @@
 # Rôle: "Chef d'orchestre" qui assemble et coordonne les différents panneaux de la page de vente.
 
 import tkinter as tk
-from tkinter import messagebox
 from datetime import datetime
 import time
 
@@ -25,6 +24,7 @@ from .vendeur_panels.expenses_management_frame import ExpensesManagementFrame
 # Dialogues de clôture
 from .dialogs.closure_dialogs import DemandeClotureWindow, InvendusWindow, ComptageCaisseWindow, RapportClotureWindow
 import theme
+from ui.components.messages import avertir, confirmer, erreur, succes
 
 
 class VendeurFrame(tk.Frame):
@@ -151,12 +151,12 @@ class VendeurFrame(tk.Frame):
         """Enregistre la vente du panier. Renvoie True si elle est enregistrée."""
         panier = self.cart_panel.get_cart_items()
         if not panier:
-            messagebox.showinfo(get_text("info"), get_text("cart_empty_info"), parent=self)
+            succes(self, get_text("cart_empty_info"), get_text("info"))
             return False
 
         id_vendeur = self.main_controller.user_id
         if id_vendeur is None:
-            messagebox.showerror(get_text("error"), get_text("no_user_connected_error"), parent=self)
+            erreur(self, get_text("no_user_connected_error"))
             return False
 
         # On regarde le stock AVANT la vente ; la vente est faite quand même (stock négatif autorisé)
@@ -164,7 +164,7 @@ class VendeurFrame(tk.Frame):
 
         vente_id = self.sales_service.record_sale(panier, id_vendeur)
         if not vente_id:
-            messagebox.showerror(get_text("error"), get_text("sale_record_error"), parent=self)
+            erreur(self, get_text("sale_record_error"))
             return False
         self.cart_panel.clear_cart()
         if alertes:
@@ -174,7 +174,7 @@ class VendeurFrame(tk.Frame):
 
     def handle_cancel_cart(self):
         panier = self.cart_panel.get_cart_items()
-        if panier and messagebox.askyesno(get_text("confirm_cancellation_title"), get_text("confirm_cancellation_message"), parent=self):
+        if panier and confirmer(self, get_text("confirm_cancellation_message"), get_text("confirm_cancellation_title")):
             self.cart_panel.clear_cart()
     
     def on_show(self, event=None):
@@ -195,7 +195,7 @@ class VendeurFrame(tk.Frame):
         
         id_utilisateur = self.main_controller.user_id
         if choix == 'service' and id_utilisateur is None:
-            messagebox.showerror(get_text("error"), get_text("no_user_for_closure_error"), parent=self)
+            erreur(self, get_text("no_user_for_closure_error"))
             return
 
         # 1. Fin de journée : déclarer les invendus (pas encore enregistrés)
@@ -210,7 +210,7 @@ class VendeurFrame(tk.Frame):
 
         # 3. Enregistrer les invendus, puis calculer et enregistrer la clôture
         if invendus and not enregistrer_invendus(invendus, id_utilisateur):
-            messagebox.showerror(get_text("error"), get_text("sale_record_error"), parent=self)
+            erreur(self, get_text("sale_record_error"))
             return
 
         self.afficher_rapport_final(choix, montant_compte)
@@ -232,11 +232,11 @@ class VendeurFrame(tk.Frame):
         if ecart is None:
             # La clôture n'a PAS été enregistrée : on ne montre pas de rapport "réussi"
             # et on ne déconnecte pas, pour que le vendeur puisse refaire la clôture.
-            messagebox.showerror(get_text("error"), get_text("closure_save_error"), parent=self)
+            erreur(self, get_text("closure_save_error"))
             return
 
         if type_rapport == 'journee' and not sauvegarder("cloture"):
-            messagebox.showwarning(get_text("warning"), get_text("backup_failed_warning"), parent=self)
+            avertir(self, get_text("backup_failed_warning"))
 
         report_data = {
             "titre_rapport": titre_rapport, "nom_vendeur": nom_vendeur_rapport,
