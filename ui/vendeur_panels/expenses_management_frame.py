@@ -91,10 +91,14 @@ class ExpensesManagementFrame(tk.Frame):
         """(Re)charge les produits et fournisseurs (appelé à chaque ouverture de la page)."""
         self.purchase_products = self.expense_service.get_purchasable_products()
         self.purchase_product_combo['values'] = [p[1] for p in self.purchase_products]
-        self.purchase_suppliers = self.expense_service.get_suppliers()
+        # Les dettes des fournisseurs ne sont visibles que par l'admin
+        self.purchase_suppliers = self.expense_service.get_suppliers(inclure_solde=self._est_admin())
         self.purchase_supplier_combo['values'] = [get_text("no_supplier_option")] + [s[1] for s in self.purchase_suppliers]
         if not self.purchase_supplier_combo.get():
             self.purchase_supplier_combo.set(get_text("no_supplier_option"))
+
+    def _est_admin(self):
+        return self.main_controller.role == 'admin'
 
     def _fournisseur_choisi(self):
         """Renvoie (id, nom, solde) du fournisseur choisi, ou None."""
@@ -115,8 +119,8 @@ class ExpensesManagementFrame(tk.Frame):
         self.purchase_total_label.config(text=f"{get_text('purchase_total_label')} {format_currency(total)}")
 
         fournisseur = self._fournisseur_choisi()
-        if fournisseur:
-            dette = max(-(fournisseur[2] or 0), 0)
+        if fournisseur and fournisseur[2] is not None:
+            dette = max(-fournisseur[2], 0)
             self.purchase_dette_label.config(text=f"{get_text('current_supplier_debt')} {format_currency(dette)}")
         else:
             self.purchase_dette_label.config(text="")

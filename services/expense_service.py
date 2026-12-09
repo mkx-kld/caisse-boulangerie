@@ -26,10 +26,14 @@ class ExpenseService:
         ) or []
 
     @staticmethod
-    def get_suppliers():
-        """Tous les fournisseurs, avec leur solde : (id, nom, solde_credit). Solde négatif = on leur doit."""
+    def get_suppliers(inclure_solde=False):
+        """
+        Tous les fournisseurs : (id, nom, solde_credit). Solde négatif = on leur doit.
+        Le solde n'est renvoyé que si inclure_solde=True (réservé à l'admin) ; sinon il vaut None.
+        """
+        colonne_solde = "solde_credit" if inclure_solde else "NULL"
         return execute_query(
-            "SELECT id, nom, solde_credit FROM partenaires WHERE type_partenaire = 'fournisseur' ORDER BY nom",
+            f"SELECT id, nom, {colonne_solde} FROM partenaires WHERE type_partenaire = 'fournisseur' ORDER BY nom",
             fetch='all'
         ) or []
 
