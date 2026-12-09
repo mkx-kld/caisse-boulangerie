@@ -98,10 +98,12 @@ def nettoyer(texte):
             texte = re.sub(re.escape(forme), "%USERPROFILE%", texte, flags=re.IGNORECASE)
     texte = re.sub(r"(?i)\b(users|utilisateurs)([\\/])[^\\/\s\"']+", r"\1\2…", texte)
     texte = re.sub(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s@]+@", r"\1…@", texte)       # https://nom:secret@…
-    texte = re.sub(r"(?i)(https?://[^\s?\"']+)\?[^\s\"']*", r"\1?…", texte)      # paramètres d'adresse
+    texte = re.sub(r"(?i)\b([a-z][a-z0-9+.-]*://[^\s?\"']+)\?[^\s\"']*", r"\1?…", texte)  # paramètres d'adresse
+    texte = re.sub(r"(?i)\b(authorization|cookie|set-cookie|x-[\w-]*key)\s*:\s*[^\n]+", r"\1: …", texte)
+    texte = re.sub(r"(?i)\bbearer\s+\S+", "Bearer …", texte)
     texte = re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "…@…", texte)                      # e-mails
-    texte = re.sub(r"(?i)\b(password|passwd|mot_de_passe|mdp|token|secret|api[_-]?key|cle)\b(\s*[=:]\s*)\S+",
-                   r"\1\2…", texte)
+    texte = re.sub(r"(?i)([\"']?)\b(pass(?:word|wd)?|pwd|mot_de_passe|mdp|token|secret|api[_-]?key|cle|cl[ée]_\w+)\b"
+                   r"\1(\s*[=:]\s*)[\"']?[^\s\"',}]+[\"']?", r"\1\2\1\3…", texte)
     return texte
 
 

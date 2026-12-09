@@ -168,8 +168,11 @@ class TestNettoyage(unittest.TestCase):
         texte = journal_service.nettoyer(
             f'File "{perso}\\caisse\\main.py"\nC:\\Users\\Fatima\\Bureau\n'
             "https://jean:SECRET1@pypi.exemple.com/simple?token=SECRET2\n"
-            "contact boulangerie.test@mail.com password=SECRET3")
-        for interdit in ("SECRET1", "SECRET2", "SECRET3", "Fatima", "boulangerie.test@mail.com", perso):
+            "contact boulangerie.test@mail.com password=SECRET3\n"
+            "{'api_key': 'SECRET4', \"token\": \"SECRET5\"}\nAuthorization: Bearer SECRET6\n"
+            "ftp://serveur/x?code=SECRET7 Cookie: session=SECRET8")
+        for interdit in ("SECRET1", "SECRET2", "SECRET3", "SECRET4", "SECRET5", "SECRET6", "SECRET7", "SECRET8",
+                         "Fatima", "boulangerie.test@mail.com", perso):
             self.assertNotIn(interdit, texte)
         self.assertIn("main.py", texte)                       # le détail technique reste lisible
 

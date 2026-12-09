@@ -10,7 +10,7 @@ import threading
 import tkinter as tk
 
 from translations import get_text
-from services import site_service
+from services import journal_service, site_service
 from ..components.base_toplevel import DynamicToplevel
 import theme
 from ui.components.messages import confirmer, erreur, succes
@@ -51,8 +51,13 @@ class SignalerWindow(DynamicToplevel):
         self.texte.tag_configure("sens", justify="right")
         self.texte.bind("<KeyRelease>", lambda e: self.texte.tag_add("sens", "1.0", "end"))
         self.avec_journal = tk.BooleanVar(value=True)
-        tk.Checkbutton(cadre, text=get_text("report_with_log"), variable=self.avec_journal, font=(theme.POLICE, 13),
-                       bg=theme.BLANC, activebackground=theme.BLANC).pack(anchor="e")
+        ligne = tk.Frame(cadre, bg=theme.BLANC)
+        ligne.pack(fill="x")
+        tk.Checkbutton(ligne, text=get_text("report_with_log"), variable=self.avec_journal, font=(theme.POLICE, 13),
+                       bg=theme.BLANC, activebackground=theme.BLANC).pack(side="right")
+        tk.Button(ligne, text=get_text("report_preview"), font=(theme.POLICE, 11, "underline"), bg=theme.BLANC,
+                  fg=theme.BLEU, activebackground=theme.BLANC, relief="flat", bd=0, cursor="hand2",
+                  command=self._apercu).pack(side="left")
         tk.Label(cadre, text=get_text("report_privacy"), font=(theme.POLICE, 11), bg=theme.BLANC,
                  fg=theme.TEXTE_DISCRET).pack(anchor="e")
         self.etat = tk.Label(cadre, text="", font=(theme.POLICE, 12, "bold"), bg=theme.BLANC, fg=theme.BLEU)
@@ -61,6 +66,17 @@ class SignalerWindow(DynamicToplevel):
         self.bouton.pack(fill="x", pady=(8, 0))
         self.center_window()
         self.texte.focus_set()
+
+    def _apercu(self):
+        """Montre mot pour mot le journal (déjà nettoyé) qui partirait avec le message."""
+        fenetre = DynamicToplevel(self, title=get_text("report_preview_title"))
+        tk.Label(fenetre, text=get_text("report_preview_title"), font=(theme.POLICE, 14, "bold"),
+                 bg=theme.BLANC).pack(fill="x", padx=12, pady=(10, 4))
+        zone = tk.Text(fenetre, font=("Consolas", 10), width=96, height=24, wrap="none")
+        zone.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        zone.insert("1.0", journal_service.lire(40_000) or get_text("report_preview_empty"))
+        zone.config(state="disabled")
+        fenetre.center_window()
 
     def _envoyer(self):
         message = self.texte.get("1.0", "end").strip()
